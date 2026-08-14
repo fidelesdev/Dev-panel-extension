@@ -1,0 +1,136 @@
+{
+  "name": "cursor-dev-panel",
+  "displayName": "Cursor Dev Panel",
+  "description": "Orchestrate local Node services, edit env files, and debug with Cursor breakpoints.",
+  "version": "0.2.0",
+  "publisher": "fidelesdev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fidelesdev/Dev-panel-extension.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fidelesdev/Dev-panel-extension/issues"
+  },
+  "homepage": "https://github.com/fidelesdev/Dev-panel-extension#readme",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Debuggers",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "cursorDevPanel.open",
+        "title": "Dev Panel: Open",
+        "icon": "$(window)"
+      },
+      {
+        "command": "cursorDevPanel.refresh",
+        "title": "Dev Panel: Refresh Services",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "cursorDevPanel.start",
+        "title": "Dev Panel: Start",
+        "icon": "$(play)"
+      },
+      {
+        "command": "cursorDevPanel.stop",
+        "title": "Dev Panel: Stop",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "cursorDevPanel.restart",
+        "title": "Dev Panel: Restart",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "cursorDevPanel.debug",
+        "title": "Dev Panel: Debug Service",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "cursorDevPanel.openPanelForService",
+        "title": "Dev Panel: Open Panel for Service"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "cursorDevPanel",
+          "title": "Dev Panel",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "cursorDevPanel": [
+        {
+          "id": "cursorDevPanel.services",
+          "name": "Services"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "cursorDevPanel.open",
+          "when": "view == cursorDevPanel.services",
+          "group": "navigation@1"
+        },
+        {
+          "command": "cursorDevPanel.refresh",
+          "when": "view == cursorDevPanel.services",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "cursorDevPanel.start",
+          "when": "view == cursorDevPanel.services && viewItem == service-stopped",
+          "group": "inline@1"
+        },
+        {
+          "command": "cursorDevPanel.debug",
+          "when": "view == cursorDevPanel.services && viewItem == service-stopped",
+          "group": "inline@2"
+        },
+        {
+          "command": "cursorDevPanel.stop",
+          "when": "view == cursorDevPanel.services && viewItem =~ /service-(running|debugging)/",
+          "group": "inline@1"
+        },
+        {
+          "command": "cursorDevPanel.restart",
+          "when": "view == cursorDevPanel.services && viewItem =~ /service-(running|debugging)/",
+          "group": "inline@2"
+        },
+        {
+          "command": "cursorDevPanel.openPanelForService",
+          "when": "view == cursorDevPanel.services",
+          "group": "navigation@1"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "check": "tsc --noEmit",
+    "package": "npm run build && npx @vscode/vsce package --no-dependencies",
+    "ci": "npm run check && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.25.1",
+    "typescript": "^5.8.2"
+  }
+}
