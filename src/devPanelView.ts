@@ -121,8 +121,8 @@ export class DevPanelView {
     }
 
     const panel = vscode.window.createWebviewPanel(
-      "cursorDevPanel",
-      "Dev Panel",
+      "devPanel",
+      "DevPanel",
       vscode.ViewColumn.Beside,
       {
         enableScripts: true,
@@ -217,7 +217,7 @@ export class DevPanelView {
       }
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
-      void vscode.window.showErrorMessage(`Dev Panel: ${text}`);
+      void vscode.window.showErrorMessage(`DevPanel: ${text}`);
       void this.panel.webview.postMessage({
         type: "error",
         serviceId: "serviceId" in message ? message.serviceId : undefined,
@@ -310,7 +310,7 @@ export class DevPanelView {
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dev Panel</title>
+  <title>DevPanel</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -496,8 +496,8 @@ export class DevPanelView {
       cursor: not-allowed;
     }
     .body {
-      display: grid;
-      grid-template-rows: minmax(14rem, 1fr) auto;
+      display: flex;
+      flex-direction: column;
       min-height: 0;
       flex: 1;
     }
@@ -506,19 +506,12 @@ export class DevPanelView {
       flex-direction: column;
       min-height: 0;
       border-top: 1px solid var(--border);
+      flex: 1;
     }
     .section.logs-section {
       min-height: 14rem;
     }
-    .section.env-section[open] {
-      min-height: 12rem;
-      flex: 1;
-    }
-    .body:has(.env-section[open]) {
-      grid-template-rows: minmax(12rem, 1.2fr) minmax(12rem, 1fr);
-    }
-    .section-header,
-    .env-section > summary.section-header {
+    .section-header {
       padding: 6px 10px;
       font-size: 0.8rem;
       font-weight: 600;
@@ -527,25 +520,6 @@ export class DevPanelView {
       justify-content: space-between;
       align-items: center;
       flex-shrink: 0;
-      list-style: none;
-      cursor: pointer;
-      user-select: none;
-    }
-    .env-section > summary.section-header::-webkit-details-marker {
-      display: none;
-    }
-    .env-section > summary.section-header::before {
-      content: "▸";
-      display: inline-block;
-      margin-right: 6px;
-      transition: transform 0.12s ease;
-    }
-    .env-section[open] > summary.section-header::before {
-      transform: rotate(90deg);
-    }
-    .env-header-left {
-      display: inline-flex;
-      align-items: center;
     }
     .logs {
       margin: 0;
@@ -566,21 +540,38 @@ export class DevPanelView {
     }
     .log-stderr { color: var(--vscode-errorForeground); }
     .log-system { opacity: 0.6; font-style: italic; }
-    textarea {
+    .env-modal-dialog {
+      width: min(48rem, 100%);
+      height: min(36rem, 100%);
+    }
+    .env-modal-body {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+    .env-modal-editor {
       flex: 1;
       width: 100%;
-      min-height: 12rem;
+      min-height: 0;
       border: 0;
       resize: none;
-      padding: 8px 10px;
+      padding: 12px 14px;
       white-space: pre;
       overflow-wrap: normal;
-      overflow-x: auto;
-      overflow-y: auto;
+      overflow: auto;
       font-family: var(--vscode-editor-font-family);
-      font-size: calc(var(--vscode-editor-font-size) - 1px);
+      font-size: var(--vscode-editor-font-size);
       color: var(--vscode-input-foreground);
-      background: var(--vscode-input-background);
+      background: color-mix(in srgb, var(--vscode-editor-background) 88%, black);
+    }
+    .env-modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
     }
     .empty {
       opacity: 0.7;
@@ -773,7 +764,7 @@ export class DevPanelView {
 <body data-edit-mode="false">
   <div class="topbar">
     <div class="topbar-copy">
-      <h1>Cursor Dev Panel</h1>
+      <h1>DevPanel</h1>
       <div class="subtitle">Todos os serviços Node detectados — rode e debugue em paralelo</div>
     </div>
     <div class="topbar-actions">
@@ -814,6 +805,24 @@ export class DevPanelView {
       <div class="gh-modal-body">
         <div id="ghJobList" class="gh-job-list"></div>
         <pre id="ghModalLogs" class="gh-modal-logs">Selecione um job para ver os logs</pre>
+      </div>
+    </div>
+  </div>
+  <div id="envModal" class="gh-modal" hidden>
+    <div class="gh-modal-backdrop" data-close-env-modal></div>
+    <div class="gh-modal-dialog env-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="envModalTitle">
+      <div class="gh-modal-header">
+        <div>
+          <div id="envModalTitle" class="gh-modal-title">Editar env</div>
+          <div id="envModalSub" class="gh-modal-sub"></div>
+        </div>
+      </div>
+      <div class="env-modal-body">
+        <textarea id="envModalEditor" class="env-modal-editor" spellcheck="false" wrap="off"></textarea>
+        <div class="env-modal-footer">
+          <button id="envModalCancel" class="secondary" type="button">Cancelar</button>
+          <button id="envModalSave" type="button">Salvar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1003,8 +1012,58 @@ export class DevPanelView {
       if (url) vscode.postMessage({ type: 'openUrl', url });
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !ghModal.hidden) {
+      if (event.key !== 'Escape') return;
+      if (!envModal.hidden) {
+        closeEnvModal();
+        return;
+      }
+      if (!ghModal.hidden) {
         closeGithubModal();
+      }
+    });
+
+    const envModal = document.getElementById('envModal');
+    const envModalTitle = document.getElementById('envModalTitle');
+    const envModalSub = document.getElementById('envModalSub');
+    const envModalEditor = document.getElementById('envModalEditor');
+    const envModalSave = document.getElementById('envModalSave');
+    const envByService = new Map();
+    let openEnvServiceId = null;
+
+    function closeEnvModal() {
+      openEnvServiceId = null;
+      envModal.hidden = true;
+    }
+
+    function openEnvModal(serviceId) {
+      const env = envByService.get(serviceId);
+      if (!env || !env.envFile) {
+        return;
+      }
+      openEnvServiceId = serviceId;
+      envModalTitle.textContent = 'Editar env · ' + env.name;
+      envModalSub.textContent = env.envFile;
+      envModalEditor.value = env.content || '';
+      envModal.hidden = false;
+      envModalEditor.focus();
+    }
+
+    function saveOpenEnv() {
+      if (!openEnvServiceId) return;
+      const env = envByService.get(openEnvServiceId);
+      if (!env || !env.envFile) return;
+      const content = envModalEditor.value;
+      env.content = content;
+      vscode.postMessage({ type: 'saveEnv', serviceId: openEnvServiceId, content });
+    }
+
+    document.getElementById('envModalCancel').addEventListener('click', closeEnvModal);
+    document.querySelector('[data-close-env-modal]').addEventListener('click', closeEnvModal);
+    envModalSave.addEventListener('click', saveOpenEnv);
+    envModalEditor.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveOpenEnv();
       }
     });
 
@@ -1099,7 +1158,7 @@ export class DevPanelView {
             <button data-action="restart" class="secondary">Restart</button>
             <button data-action="stop" class="secondary">Stop</button>
             <button data-action="clear" class="secondary">Clear logs</button>
-            <button data-action="saveEnv" class="secondary">Save env</button>
+            <button data-action="editEnv" class="secondary">Editar env</button>
           </div>
           <div class="actions edit-actions">
             <button data-action="hide" class="secondary">Esconder</button>
@@ -1111,36 +1170,21 @@ export class DevPanelView {
             <div class="section-header"><span>Logs</span></div>
             <pre class="logs"></pre>
           </section>
-          <details class="section env-section">
-            <summary class="section-header">
-              <span class="env-header-left">Env</span>
-              <span class="env-path"></span>
-            </summary>
-            <textarea class="env-editor" spellcheck="false" wrap="off"></textarea>
-          </details>
         </div>
       \`;
 
       card.querySelector('.service-title').textContent = service.name;
       card.querySelector('.command').textContent = service.commandLabel;
       card.querySelector('.cwd').textContent = service.cwd;
-      card.querySelector('.env-path').textContent = service.envFile || '—';
       card.querySelector('.source-badge').textContent = service.source === 'manual' ? 'manual' : 'detectado';
-
-      const envEditor = card.querySelector('.env-editor');
-      envEditor.value = service.envContent || '';
-      envEditor.disabled = !service.envFile;
-      card.querySelector('[data-action="saveEnv"]').disabled = !service.envFile;
-      envEditor.addEventListener('keydown', (event) => {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-          event.preventDefault();
-          event.stopPropagation();
-          if (!service.envFile || envEditor.disabled) {
-            return;
-          }
-          vscode.postMessage({ type: 'saveEnv', serviceId: service.id, content: envEditor.value });
-        }
+      envByService.set(service.id, {
+        content: openEnvServiceId === service.id
+          ? (envByService.get(service.id)?.content ?? service.envContent ?? "")
+          : (service.envContent || ""),
+        envFile: service.envFile || null,
+        name: service.name,
       });
+      card.querySelector('[data-action="editEnv"]').disabled = !service.envFile;
 
       const hideBtn = card.querySelector('[data-action="hide"]');
       const removeBtn = card.querySelector('[data-action="removeManual"]');
@@ -1176,8 +1220,8 @@ export class DevPanelView {
         if (!button) return;
         const action = button.dataset.action;
         const serviceId = service.id;
-        if (action === 'saveEnv') {
-          vscode.postMessage({ type: 'saveEnv', serviceId, content: envEditor.value });
+        if (action === 'editEnv') {
+          openEnvModal(serviceId);
           return;
         }
         if (action === 'clear') {

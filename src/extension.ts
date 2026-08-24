@@ -16,12 +16,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await orchestrator.reloadServices();
   } catch (error) {
     const text = error instanceof Error ? error.message : String(error);
-    void vscode.window.showErrorMessage(`Dev Panel: failed to discover services — ${text}`);
+    void vscode.window.showErrorMessage(`DevPanel: failed to discover services — ${text}`);
   }
 
   context.subscriptions.push(
     vscode.window.registerTreeDataProvider(
-      "cursorDevPanel.services",
+      "devPanel.services",
       orchestrator.treeProvider,
     ),
   );
@@ -31,22 +31,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       await action();
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
-      void vscode.window.showErrorMessage(`Dev Panel: ${text}`);
+      void vscode.window.showErrorMessage(`DevPanel: ${text}`);
     }
   };
 
   context.subscriptions.push(
-    vscode.commands.registerCommand("cursorDevPanel.open", () => {
+    vscode.commands.registerCommand("devPanel.open", () => {
       orchestrator?.openPanel(context);
     }),
     vscode.commands.registerCommand(
-      "cursorDevPanel.refresh",
+      "devPanel.refresh",
       withError(async () => {
         await orchestrator?.reloadServices();
       }),
     ),
     vscode.commands.registerCommand(
-      "cursorDevPanel.start",
+      "devPanel.start",
       withError(async (target?: string | ServiceTreeItem) => {
         if (!orchestrator) {
           return;
@@ -56,7 +56,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }),
     ),
     vscode.commands.registerCommand(
-      "cursorDevPanel.stop",
+      "devPanel.stop",
       withError(async (target?: string | ServiceTreeItem) => {
         if (!orchestrator) {
           return;
@@ -66,7 +66,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }),
     ),
     vscode.commands.registerCommand(
-      "cursorDevPanel.restart",
+      "devPanel.restart",
       withError(async (target?: string | ServiceTreeItem) => {
         if (!orchestrator) {
           return;
@@ -76,7 +76,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }),
     ),
     vscode.commands.registerCommand(
-      "cursorDevPanel.debug",
+      "devPanel.debug",
       withError(async (target?: string | ServiceTreeItem) => {
         if (!orchestrator) {
           return;
@@ -89,7 +89,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         orchestrator.openPanel(context);
       }),
     ),
-    vscode.commands.registerCommand("cursorDevPanel.openPanelForService", () => {
+    vscode.commands.registerCommand("devPanel.openPanelForService", () => {
       orchestrator?.openPanel(context);
     }),
   );

@@ -1,8 +1,8 @@
-# Cursor Dev Panel
+# DevPanel
 
-Extensão para **Cursor** (e VS Code) que orquestra serviços Node locais: start/stop/restart em paralelo, logs, `.env`, debug com breakpoints nativos e o último GitHub Actions da branch.
+Extensão para **VS Code** (e editores compatíveis) que orquestra serviços Node locais: start/stop/restart em paralelo, logs, `.env`, debug com breakpoints nativos e o último GitHub Actions da branch.
 
-Repositório: [fidelesdev/Dev-panel-extension](https://github.com/fidelesdev/Dev-panel-extension)
+Repositório: [fidelesdev/DevPanel-extension](https://github.com/fidelesdev/DevPanel-extension)
 
 ## O que faz
 
@@ -16,22 +16,32 @@ Repositório: [fidelesdev/Dev-panel-extension](https://github.com/fidelesdev/Dev
 
 ## Requisitos
 
-- Cursor ou VS Code
+- VS Code 1.85+ (ou editor compatível com a API de extensões)
 - Node.js 18+
 - Para Actions: [GitHub CLI](https://cli.github.com/) autenticado (`gh auth login`)
 
 ## Install (desenvolvimento)
 
 ```bash
-git clone git@github.com:fidelesdev/Dev-panel-extension.git
-cd Dev-panel-extension
+git clone git@github.com:fidelesdev/DevPanel-extension.git
+cd DevPanel-extension
 npm install
 npm run build
-mkdir -p ~/.cursor/extensions
-ln -sfn "$(pwd)" ~/.cursor/extensions/fidelesdev.cursor-dev-panel-0.2.0
 ```
 
-Reinicie o Cursor. Activity bar → **Dev Panel**, ou `Ctrl+Shift+P` → `Dev Panel: Open`.
+Symlink para a pasta de extensões do editor (ajuste o destino):
+
+```bash
+# VS Code
+mkdir -p ~/.vscode/extensions
+ln -sfn "$(pwd)" ~/.vscode/extensions/fidelesdev.devpanel-0.2.1
+
+# Outros editores compatíveis (ex.: Cursor)
+mkdir -p ~/.cursor/extensions
+ln -sfn "$(pwd)" ~/.cursor/extensions/fidelesdev.devpanel-0.2.1
+```
+
+Reinicie o editor. Activity bar → **DevPanel**, ou `Ctrl+Shift+P` → `DevPanel: Open`.
 
 VSIX:
 
@@ -42,20 +52,20 @@ npm run package
 
 ## Uso
 
-1. Abra um `.code-workspace` ou a pasta do monorepo
-2. Abra o Dev Panel
-3. Rode e debugue os serviços; breakpoints usam a UI nativa do Cursor
+1. Abra a pasta do serviço Node, um monorepo, ou um `.code-workspace`
+2. Abra o DevPanel
+3. Rode e debugue os serviços; breakpoints usam a UI nativa do editor
 
 **Editar serviços** no topo: esconder detectados, remover manuais, adicionar pasta com `package.json`.
 
-Preferências ficam em `.cursor-dev-panel/config.json` na raiz do workspace.
+Preferências ficam em `.devpanel/config.json` na raiz do workspace.
 
 ### Discovery
 
 | Como o editor abriu | Candidatos |
 | --- | --- |
 | `.code-workspace` (multi-root) | cada pasta do workspace |
-| pasta simples | cada subpasta direta da raiz |
+| pasta simples | a própria raiz (se for um serviço Node) **e** cada subpasta direta |
 
 Só entram pastas com `package.json` **e** pelo menos um script.
 
@@ -88,7 +98,7 @@ npm run build
 ## Limitações
 
 - Só Node
-- Pasta simples: um nível de subpastas (use `.code-workspace` ou abra `apps/`)
+- Pasta simples: raiz + um nível de subpastas (use `.code-workspace` ou abra `apps/` para ir mais fundo)
 - Sem Docker
 - Actions depende do `gh`
 

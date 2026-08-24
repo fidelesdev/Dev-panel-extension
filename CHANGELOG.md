@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Detecta serviço quando a pasta aberta é o próprio projeto Node (não só subpastas)
+- Resolve `npm`/`pnpm`/`yarn`/`bun` no PATH do editor (corrige `spawn npm` em installs GUI)
+- Branding e docs só como DevPanel
+
 ## 0.2.0
 
 - Discovery automático de serviços Node (`package.json` + script)

@@ -7,7 +7,8 @@ export type PanelConfig = {
   extraCwds: string[];
 };
 
-const CONFIG_DIR = ".cursor-dev-panel";
+const CONFIG_DIR = ".devpanel";
+const LEGACY_CONFIG_DIR = ".cursor-dev-panel";
 const CONFIG_FILE = "config.json";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -18,29 +19,19 @@ function normalizeCwd(cwd: string): string {
   return path.resolve(cwd);
 }
 
-function getConfigDir(): string | undefined {
+function getConfigPath(dirName = CONFIG_DIR): string | undefined {
   const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   if (!root) {
     return undefined;
   }
-  return path.join(root, CONFIG_DIR);
-}
-
-function getConfigPath(): string | undefined {
-  const dir = getConfigDir();
-  return dir ? path.join(dir, CONFIG_FILE) : undefined;
+  return path.join(root, dirName, CONFIG_FILE);
 }
 
 export function emptyPanelConfig(): PanelConfig {
   return { hiddenCwds: [], extraCwds: [] };
 }
 
-export async function loadPanelConfig(): Promise<PanelConfig> {
-  const configPath = getConfigPath();
-  if (!configPath) {
-    return emptyPanelConfig();
-  }
-
+async function readConfigAt(configPath: string): Promise<PanelConfig | undefined> {
   try {
     const raw = await fs.readFile(configPath, "utf8");
     const parsed: unknown = JSON.parse(raw);
@@ -62,20 +53,41 @@ export async function loadPanelConfig(): Promise<PanelConfig> {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "ENOENT") {
-      return emptyPanelConfig();
+      return undefined;
     }
     throw error;
   }
 }
 
-export async function savePanelConfig(config: PanelConfig): Promise<void> {
-  const dir = getConfigDir();
+export async function loadPanelConfig(): Promise<PanelConfig> {
   const configPath = getConfigPath();
-  if (!dir || !configPath) {
-    throw new Error("No workspace folder open to save Dev Panel config");
+  if (!configPath) {
+    return emptyPanelConfig();
   }
 
-  await fs.mkdir(dir, { recursive: true });
+  const current = await readConfigAt(configPath);
+  if (current) {
+    return current;
+  }
+
+  const legacyPath = getConfigPath(LEGACY_CONFIG_DIR);
+  if (legacyPath) {
+    const legacy = await readConfigAt(legacyPath);
+    if (legacy) {
+      return legacy;
+    }
+  }
+
+  return emptyPanelConfig();
+}
+
+export async function savePanelConfig(config: PanelConfig): Promise<void> {
+  const configPath = getConfigPath();
+  if (!configPath) {
+    throw new Error("No workspace folder open to save DevPanel config");
+  }
+
+  await fs.mkdir(path.dirname(configPath), { recursive: true });
   const payload: PanelConfig = {
     hiddenCwds: [...new Set(config.hiddenCwds.map(normalizeCwd))],
     extraCwds: [...new Set(config.extraCwds.map(normalizeCwd))],

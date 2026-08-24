@@ -3,4 +3,5 @@ dist/
 *.vsix
 .DS_Store
 *.log
+.devpanel/
 .cursor-dev-panel/

@@ -1,18 +1,18 @@
 {
-  "name": "cursor-dev-panel",
-  "displayName": "Cursor Dev Panel",
-  "description": "Orchestrate local Node services, edit env files, and debug with Cursor breakpoints.",
-  "version": "0.2.0",
+  "name": "devpanel",
+  "displayName": "DevPanel",
+  "description": "Orchestrate local Node services, edit env files, and debug with native breakpoints.",
+  "version": "0.2.1",
   "publisher": "fidelesdev",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/fidelesdev/Dev-panel-extension.git"
+    "url": "https://github.com/fidelesdev/DevPanel-extension.git"
   },
   "bugs": {
-    "url": "https://github.com/fidelesdev/Dev-panel-extension/issues"
+    "url": "https://github.com/fidelesdev/DevPanel-extension/issues"
   },
-  "homepage": "https://github.com/fidelesdev/Dev-panel-extension#readme",
+  "homepage": "https://github.com/fidelesdev/DevPanel-extension#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -27,53 +27,53 @@
   "contributes": {
     "commands": [
       {
-        "command": "cursorDevPanel.open",
-        "title": "Dev Panel: Open",
+        "command": "devPanel.open",
+        "title": "DevPanel: Open",
         "icon": "$(window)"
       },
       {
-        "command": "cursorDevPanel.refresh",
-        "title": "Dev Panel: Refresh Services",
+        "command": "devPanel.refresh",
+        "title": "DevPanel: Refresh Services",
         "icon": "$(refresh)"
       },
       {
-        "command": "cursorDevPanel.start",
-        "title": "Dev Panel: Start",
+        "command": "devPanel.start",
+        "title": "DevPanel: Start",
         "icon": "$(play)"
       },
       {
-        "command": "cursorDevPanel.stop",
-        "title": "Dev Panel: Stop",
+        "command": "devPanel.stop",
+        "title": "DevPanel: Stop",
         "icon": "$(debug-stop)"
       },
       {
-        "command": "cursorDevPanel.restart",
-        "title": "Dev Panel: Restart",
+        "command": "devPanel.restart",
+        "title": "DevPanel: Restart",
         "icon": "$(debug-restart)"
       },
       {
-        "command": "cursorDevPanel.debug",
-        "title": "Dev Panel: Debug Service",
+        "command": "devPanel.debug",
+        "title": "DevPanel: Debug Service",
         "icon": "$(debug-alt)"
       },
       {
-        "command": "cursorDevPanel.openPanelForService",
-        "title": "Dev Panel: Open Panel for Service"
+        "command": "devPanel.openPanelForService",
+        "title": "DevPanel: Open Panel for Service"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "cursorDevPanel",
-          "title": "Dev Panel",
+          "id": "devPanel",
+          "title": "DevPanel",
           "icon": "media/icon.svg"
         }
       ]
     },
     "views": {
-      "cursorDevPanel": [
+      "devPanel": [
         {
-          "id": "cursorDevPanel.services",
+          "id": "devPanel.services",
           "name": "Services"
         }
       ]
@@ -81,40 +81,40 @@
     "menus": {
       "view/title": [
         {
-          "command": "cursorDevPanel.open",
-          "when": "view == cursorDevPanel.services",
+          "command": "devPanel.open",
+          "when": "view == devPanel.services",
           "group": "navigation@1"
         },
         {
-          "command": "cursorDevPanel.refresh",
-          "when": "view == cursorDevPanel.services",
+          "command": "devPanel.refresh",
+          "when": "view == devPanel.services",
           "group": "navigation@2"
         }
       ],
       "view/item/context": [
         {
-          "command": "cursorDevPanel.start",
-          "when": "view == cursorDevPanel.services && viewItem == service-stopped",
+          "command": "devPanel.start",
+          "when": "view == devPanel.services && viewItem == service-stopped",
           "group": "inline@1"
         },
         {
-          "command": "cursorDevPanel.debug",
-          "when": "view == cursorDevPanel.services && viewItem == service-stopped",
+          "command": "devPanel.debug",
+          "when": "view == devPanel.services && viewItem == service-stopped",
           "group": "inline@2"
         },
         {
-          "command": "cursorDevPanel.stop",
-          "when": "view == cursorDevPanel.services && viewItem =~ /service-(running|debugging)/",
+          "command": "devPanel.stop",
+          "when": "view == devPanel.services && viewItem =~ /service-(running|debugging)/",
           "group": "inline@1"
         },
         {
-          "command": "cursorDevPanel.restart",
-          "when": "view == cursorDevPanel.services && viewItem =~ /service-(running|debugging)/",
+          "command": "devPanel.restart",
+          "when": "view == devPanel.services && viewItem =~ /service-(running|debugging)/",
           "group": "inline@2"
         },
         {
-          "command": "cursorDevPanel.openPanelForService",
-          "when": "view == cursorDevPanel.services",
+          "command": "devPanel.openPanelForService",
+          "when": "view == devPanel.services",
           "group": "navigation@1"
         }
       ]

@@ -1,6 +1,11 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { parseEnvFile, readEnvFile } from "./envFile";
+import {
+  enrichPathEnv,
+  resolveSpawnCommand,
+  shouldUseShell,
+} from "./resolveCommand";
 import { resolveEnvFilePath, resolveServiceCwd } from "./serviceDiscovery";
 import { stripAnsi } from "./stripAnsi";
 import { killTree } from "./treeKill";
@@ -64,9 +69,13 @@ export class ProcessManager extends EventEmitter {
     const cwd = resolveServiceCwd(service);
     const command = options.commandOverride ?? service.command;
     const args = options.argsOverride ?? service.args ?? [];
-    const env = await this.buildEnv(service, cwd, options);
+    const env = enrichPathEnv(await this.buildEnv(service, cwd, options));
+    const resolvedCommand = resolveSpawnCommand(command, env);
 
     this.appendLog(service.id, "system", `Starting: ${command} ${args.join(" ")}`);
+    if (resolvedCommand !== command) {
+      this.appendLog(service.id, "system", `Resolved command: ${resolvedCommand}`);
+    }
     if (options.debug && options.debugPort) {
       this.appendLog(
         service.id,
@@ -76,10 +85,10 @@ export class ProcessManager extends EventEmitter {
       );
     }
 
-    const child = spawn(command, args, {
+    const child = spawn(resolvedCommand, args, {
       cwd,
       env,
-      shell: false,
+      shell: shouldUseShell(resolvedCommand),
       stdio: ["ignore", "pipe", "pipe"],
     });
 

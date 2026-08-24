@@ -136,7 +136,7 @@ export class ServiceOrchestrator {
     if (selected.length === 1) {
       return selected[0].id;
     }
-    throw new Error("Select a service in the Dev Panel view");
+    throw new Error("Select a service in the DevPanel view");
   }
 
   async hideService(serviceId: string): Promise<void> {
@@ -185,7 +185,7 @@ export class ServiceOrchestrator {
       canSelectFiles: false,
       canSelectFolders: true,
       canSelectMany: false,
-      openLabel: "Add as Dev Panel service",
+      openLabel: "Add as DevPanel service",
       title: "Select a folder with package.json",
     });
     const folder = selected?.[0];

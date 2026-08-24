@@ -235,13 +235,19 @@ async function listCandidateDirectories(): Promise<string[]> {
   }
 
   const root = folders[0].uri.fsPath;
+  const candidates = [root];
   const entries = await fs.readdir(root, { withFileTypes: true });
-  return entries
-    .filter(
-      (entry) =>
-        entry.isDirectory() && entry.name !== "node_modules" && !entry.name.startsWith("."),
-    )
-    .map((entry) => path.join(root, entry.name));
+  for (const entry of entries) {
+    if (
+      !entry.isDirectory() ||
+      entry.name === "node_modules" ||
+      entry.name.startsWith(".")
+    ) {
+      continue;
+    }
+    candidates.push(path.join(root, entry.name));
+  }
+  return candidates;
 }
 
 function ensureUniqueIds(services: ServiceConfig[]): ServiceConfig[] {

@@ -14,7 +14,7 @@ export class ServiceTreeItem extends vscode.TreeItem {
     this.contextValue = `service-${runtime.status}`;
     this.iconPath = new vscode.ThemeIcon(iconForStatus(runtime.status));
     this.command = {
-      command: "cursorDevPanel.openPanelForService",
+      command: "devPanel.openPanelForService",
       title: "Open Panel",
       arguments: [this],
     };

@@ -55,7 +55,7 @@ export class DebugController {
     const config: vscode.DebugConfiguration = {
       type: "node",
       request: "attach",
-      name: `Dev Panel: ${service.name} (server)`,
+      name: `DevPanel: ${service.name} (server)`,
       address: "127.0.0.1",
       port: debugPort,
       restart: true,
@@ -89,7 +89,7 @@ export class DebugController {
     const config: vscode.DebugConfiguration = {
       type: debugType,
       request: "launch",
-      name: `Dev Panel: ${service.name} (client)`,
+      name: `DevPanel: ${service.name} (client)`,
       url,
       webRoot: service.cwd,
       __devPanelServiceId: service.id,
