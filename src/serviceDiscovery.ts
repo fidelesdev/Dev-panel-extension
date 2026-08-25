@@ -7,6 +7,20 @@ import type { ServiceConfig, ServiceKind } from "./types";
 const SCRIPT_PREFERENCE = ["dev", "start:dev", "develop", "start"] as const;
 const ENV_CANDIDATES = [".env.local", ".env.development", ".env"] as const;
 const DEFAULT_DEBUG_PORT = 9229;
+/** Child dirs that may contain package.json but are not runnable services. */
+const SKIP_CHILD_DIRS = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "out",
+  "coverage",
+  ".next",
+  ".turbo",
+  ".nuxt",
+  "tmp",
+  "temp",
+  "vendor",
+]);
 const NEXT_CONFIG_FILES = [
   "next.config.js",
   "next.config.mjs",
@@ -240,8 +254,8 @@ async function listCandidateDirectories(): Promise<string[]> {
   for (const entry of entries) {
     if (
       !entry.isDirectory() ||
-      entry.name === "node_modules" ||
-      entry.name.startsWith(".")
+      entry.name.startsWith(".") ||
+      SKIP_CHILD_DIRS.has(entry.name)
     ) {
       continue;
     }

@@ -34,11 +34,11 @@ Symlink para a pasta de extensões do editor (ajuste o destino):
 ```bash
 # VS Code
 mkdir -p ~/.vscode/extensions
-ln -sfn "$(pwd)" ~/.vscode/extensions/fidelesdev.devpanel-0.2.1
+ln -sfn "$(pwd)" ~/.vscode/extensions/fidelesdev.devpanel-0.2.2
 
 # Outros editores compatíveis (ex.: Cursor)
 mkdir -p ~/.cursor/extensions
-ln -sfn "$(pwd)" ~/.cursor/extensions/fidelesdev.devpanel-0.2.1
+ln -sfn "$(pwd)" ~/.cursor/extensions/fidelesdev.devpanel-0.2.2
 ```
 
 Reinicie o editor. Activity bar → **DevPanel**, ou `Ctrl+Shift+P` → `DevPanel: Open`.
@@ -98,7 +98,7 @@ npm run build
 ## Limitações
 
 - Só Node
-- Pasta simples: raiz + um nível de subpastas (use `.code-workspace` ou abra `apps/` para ir mais fundo)
+- Pasta simples: raiz + um nível de subpastas (ignora `dist`/`build`/etc.; use `.code-workspace` ou abra `apps/` para ir mais fundo)
 - Sem Docker
 - Actions depende do `gh`
 

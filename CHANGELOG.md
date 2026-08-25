@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Ignora pastas de build (`dist`, `build`, `out`, etc.) no discovery de subpastas
+
 ## 0.2.1
 
 - Detecta serviço quando a pasta aberta é o próprio projeto Node (não só subpastas)

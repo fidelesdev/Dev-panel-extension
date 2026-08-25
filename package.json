@@ -2,7 +2,7 @@
   "name": "devpanel",
   "displayName": "DevPanel",
   "description": "Orchestrate local Node services, edit env files, and debug with native breakpoints.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "fidelesdev",
   "license": "MIT",
   "repository": {
