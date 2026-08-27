@@ -35,7 +35,7 @@ jobs:
         run: npm run ci
 
       - name: Package VSIX
-        run: npx @vscode/vsce package --no-dependencies
+        run: npx @vscode/vsce package
 
       - name: Publish to Open VSX (Cursor)
         env:
@@ -56,7 +56,7 @@ jobs:
             echo "VSCE_PAT not set — skipping Marketplace publish"
             exit 0
           fi
-          npx @vscode/vsce publish -p "$VSCE_PAT" --no-dependencies --skip-duplicate
+          npx @vscode/vsce publish -p "$VSCE_PAT" --skip-duplicate
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

@@ -8,5 +8,7 @@ esbuild.mjs
 **/*.ts
 !dist/extension.js
 node_modules/**
-!node_modules/node-pty/
-!node_modules/node-pty/**
+!node_modules/node-pty/package.json
+!node_modules/node-pty/lib/**
+!node_modules/node-pty/build/**
+!node_modules/node-pty/prebuilds/**

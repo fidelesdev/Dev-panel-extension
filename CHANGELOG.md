@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Corrige `devPanel.open not found` no catálogo: comandos registram sempre; `node-pty` entra no VSIX
+- `node-pty` carrega só ao abrir a aba Terminal (extensão ativa mesmo se PTY falhar)
+
 ## 0.3.0
 
 - Abas **Logs** / **Terminal** em cada card (xterm + PTY no cwd do serviço)

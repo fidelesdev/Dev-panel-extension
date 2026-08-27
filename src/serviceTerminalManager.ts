@@ -1,9 +1,23 @@
 import * as os from "node:os";
-import * as pty from "node-pty";
+import type { IPty } from "node-pty";
 import { enrichPathEnv } from "./resolveCommand";
 
+type NodePtyModule = {
+  spawn: (
+    file: string,
+    args: string[] | string,
+    options: {
+      name?: string;
+      cols?: number;
+      rows?: number;
+      cwd?: string;
+      env?: Record<string, string>;
+    },
+  ) => IPty;
+};
+
 type PtySession = {
-  process: pty.IPty;
+  process: IPty;
   scrollback: string;
 };
 
@@ -11,6 +25,7 @@ const MAX_SCROLLBACK = 200_000;
 
 export class ServiceTerminalManager {
   private readonly sessions = new Map<string, PtySession>();
+  private nodePty: NodePtyModule | undefined;
 
   constructor(
     private readonly resolveCwd: (serviceId: string) => string | undefined,
@@ -26,6 +41,7 @@ export class ServiceTerminalManager {
       return existing.scrollback;
     }
 
+    const pty = this.loadNodePty();
     const cwd = this.resolveCwd(serviceId) ?? os.homedir();
     const shell =
       process.platform === "win32"
@@ -82,6 +98,23 @@ export class ServiceTerminalManager {
   disposeAll(): void {
     for (const serviceId of [...this.sessions.keys()]) {
       this.disposeService(serviceId);
+    }
+  }
+
+  private loadNodePty(): NodePtyModule {
+    if (this.nodePty) {
+      return this.nodePty;
+    }
+    try {
+      // Loaded lazily so the extension activates even if node-pty is missing from the VSIX.
+      const loaded = require("node-pty") as NodePtyModule;
+      this.nodePty = loaded;
+      return loaded;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Terminal indisponível (node-pty não carregou). Reinstale o DevPanel ou use o terminal integrado. ${detail}`,
+      );
     }
   }
 }

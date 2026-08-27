@@ -2,7 +2,7 @@
   "name": "devpanel",
   "displayName": "DevPanel",
   "description": "Orchestrate local Node services, edit env files, and debug with native breakpoints.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "fidelesdev",
   "license": "MIT",
   "repository": {
@@ -124,7 +124,7 @@
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "check": "tsc --noEmit",
-    "package": "npm run build && npx @vscode/vsce package --no-dependencies",
+    "package": "npm run build && npx @vscode/vsce package",
     "ci": "npm run check && npm run build"
   },
   "devDependencies": {
