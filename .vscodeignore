@@ -1,10 +1,12 @@
 .vscode/**
 .github/**
 src/**
-node_modules/**
 .gitignore
 tsconfig.json
 esbuild.mjs
 **/*.map
 **/*.ts
 !dist/extension.js
+node_modules/**
+!node_modules/node-pty/
+!node_modules/node-pty/**

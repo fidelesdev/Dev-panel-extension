@@ -2,7 +2,7 @@
   "name": "devpanel",
   "displayName": "DevPanel",
   "description": "Orchestrate local Node services, edit env files, and debug with native breakpoints.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "publisher": "fidelesdev",
   "license": "MIT",
   "repository": {
@@ -130,7 +130,12 @@
   "devDependencies": {
     "@types/node": "^22.13.10",
     "@types/vscode": "^1.85.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "esbuild": "^0.25.1",
     "typescript": "^5.8.2"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0"
   }
 }

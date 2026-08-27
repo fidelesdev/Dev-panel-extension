@@ -8,8 +8,9 @@ Repositório: [fidelesdev/DevPanel-extension](https://github.com/fidelesdev/DevP
 
 - Detecta serviços automaticamente (sem `services.json`)
 - Painel em grid: vários serviços ao mesmo tempo
+- Abas **Logs** e **Terminal** por serviço (shell no cwd do projeto)
 - Start / Stop / Restart / Debug
-- Editor de env (Ctrl+S salva)
+- Editor de env: abre o arquivo no editor nativo da IDE
 - Debug Nest e Next (server, client, full stack + Chrome/Edge)
 - Esconder, restaurar e adicionar pastas manualmente
 - Badge do último Actions da branch; clique abre modal com jobs e logs
@@ -34,11 +35,11 @@ Symlink para a pasta de extensões do editor (ajuste o destino):
 ```bash
 # VS Code
 mkdir -p ~/.vscode/extensions
-ln -sfn "$(pwd)" ~/.vscode/extensions/fidelesdev.devpanel-0.2.2
+ln -sfn "$(pwd)" ~/.vscode/extensions/fidelesdev.devpanel-0.3.0
 
 # Outros editores compatíveis (ex.: Cursor)
 mkdir -p ~/.cursor/extensions
-ln -sfn "$(pwd)" ~/.cursor/extensions/fidelesdev.devpanel-0.2.2
+ln -sfn "$(pwd)" ~/.cursor/extensions/fidelesdev.devpanel-0.3.0
 ```
 
 Reinicie o editor. Activity bar → **DevPanel**, ou `Ctrl+Shift+P` → `DevPanel: Open`.

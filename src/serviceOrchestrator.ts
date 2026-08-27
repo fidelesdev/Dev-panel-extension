@@ -45,7 +45,6 @@ export class ServiceOrchestrator {
   constructor() {
     this.processManager.on("stateChanged", () => {
       this.treeProvider.refresh();
-      DevPanelView.current?.refresh();
     });
   }
 

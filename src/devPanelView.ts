@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
-import { readEnvFile, writeEnvFile } from "./envFile";
 import type { GithubActionsSnapshot } from "./githubActions";
 import type { LogLine, ProcessManager } from "./processManager";
 import { resolveEnvFilePath, resolveServiceCwd } from "./serviceDiscovery";
+import { ServiceTerminalManager } from "./serviceTerminalManager";
 import type {
   DebugBrowser,
   DebugOptions,
@@ -23,14 +23,20 @@ type PanelMessage =
       browser?: DebugBrowser;
     }
   | { type: "clearLogs"; serviceId: string }
-  | { type: "saveEnv"; serviceId: string; content: string }
+  | { type: "openEnv"; serviceId: string }
   | { type: "hideService"; serviceId: string }
   | { type: "unhideService"; cwd: string }
   | { type: "removeManualService"; serviceId: string }
   | { type: "addService" }
   | { type: "refreshGithub"; serviceId: string }
   | { type: "loadGithubJobLogs"; serviceId: string; runId: number; jobId: number }
-  | { type: "openUrl"; url: string };
+  | { type: "openUrl"; url: string }
+  | { type: "terminalAttach"; serviceId: string; cols: number; rows: number }
+  | { type: "terminalInput"; serviceId: string; data: string }
+  | { type: "terminalResize"; serviceId: string; cols: number; rows: number }
+  | { type: "terminalDetach"; serviceId: string }
+  | { type: "clipboardWrite"; text: string }
+  | { type: "clipboardRead"; serviceId: string };
 
 export type PanelActions = {
   start: (serviceId: string) => Promise<void>;
@@ -56,7 +62,6 @@ type ServiceSnapshot = {
   commandLabel: string;
   state: ServiceRuntimeState;
   envFile: string | null;
-  envContent: string;
   logs: LogLine[];
   kind: ServiceConfig["kind"];
   appUrl: string | null;
@@ -68,14 +73,30 @@ export class DevPanelView {
   static current: DevPanelView | undefined;
 
   private readonly panel: vscode.WebviewPanel;
+  private readonly extensionUri: vscode.Uri;
+  private readonly terminalManager: ServiceTerminalManager;
   private disposables: vscode.Disposable[] = [];
 
   private constructor(
+    context: vscode.ExtensionContext,
     panel: vscode.WebviewPanel,
     private readonly processManager: ProcessManager,
     private readonly actions: PanelActions,
   ) {
     this.panel = panel;
+    this.extensionUri = context.extensionUri;
+    this.terminalManager = new ServiceTerminalManager(
+      (serviceId) => {
+        const service = this.actions.listServices().find((item) => item.id === serviceId);
+        return service ? resolveServiceCwd(service) : undefined;
+      },
+      (serviceId, data) => {
+        void this.panel.webview.postMessage({ type: "terminalData", serviceId, data });
+      },
+      (serviceId, exitCode) => {
+        void this.panel.webview.postMessage({ type: "terminalExit", serviceId, exitCode });
+      },
+    );
     this.panel.webview.html = this.getHtml();
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
 
@@ -106,6 +127,7 @@ export class DevPanelView {
         this.processManager.off("log", onLog);
         this.processManager.off("stateChanged", onStateChanged);
         this.processManager.off("logsCleared", onLogsCleared);
+        this.terminalManager.disposeAll();
       }),
     );
   }
@@ -127,11 +149,14 @@ export class DevPanelView {
       {
         enableScripts: true,
         retainContextWhenHidden: true,
-        localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "media")],
+        localResourceRoots: [
+          vscode.Uri.joinPath(context.extensionUri, "media"),
+          vscode.Uri.joinPath(context.extensionUri, "node_modules", "node-pty"),
+        ],
       },
     );
 
-    DevPanelView.current = new DevPanelView(panel, processManager, actions);
+    DevPanelView.current = new DevPanelView(context, panel, processManager, actions);
     return DevPanelView.current;
   }
 
@@ -168,16 +193,18 @@ export class DevPanelView {
         case "clearLogs":
           this.processManager.clearLogs(message.serviceId);
           break;
-        case "saveEnv":
-          await this.saveEnv(message.serviceId, message.content);
+        case "openEnv":
+          await this.openEnvInEditor(message.serviceId);
           break;
         case "hideService":
+          this.terminalManager.disposeService(message.serviceId);
           await this.actions.hideService(message.serviceId);
           break;
         case "unhideService":
           await this.actions.unhideService(message.cwd);
           break;
         case "removeManualService":
+          this.terminalManager.disposeService(message.serviceId);
           await this.actions.removeManualService(message.serviceId);
           break;
         case "addService":
@@ -214,6 +241,38 @@ export class DevPanelView {
         case "openUrl":
           await vscode.env.openExternal(vscode.Uri.parse(message.url));
           break;
+        case "terminalAttach": {
+          const scrollback = this.terminalManager.attach(
+            message.serviceId,
+            message.cols,
+            message.rows,
+          );
+          await this.panel.webview.postMessage({
+            type: "terminalScrollback",
+            serviceId: message.serviceId,
+            data: scrollback,
+          });
+          break;
+        }
+        case "terminalInput":
+          this.terminalManager.write(message.serviceId, message.data);
+          break;
+        case "terminalResize":
+          this.terminalManager.resize(message.serviceId, message.cols, message.rows);
+          break;
+        case "terminalDetach":
+          this.terminalManager.disposeService(message.serviceId);
+          break;
+        case "clipboardWrite":
+          await vscode.env.clipboard.writeText(message.text);
+          break;
+        case "clipboardRead": {
+          const text = await vscode.env.clipboard.readText();
+          if (text) {
+            this.terminalManager.write(message.serviceId, text);
+          }
+          break;
+        }
       }
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
@@ -226,15 +285,26 @@ export class DevPanelView {
     }
   }
 
-  private async saveEnv(serviceId: string, content: string): Promise<void> {
+  private async openEnvInEditor(serviceId: string): Promise<void> {
     const service = this.actions.listServices().find((item) => item.id === serviceId);
     if (!service?.envFile) {
       throw new Error("Selected service has no env file path");
     }
     const cwd = resolveServiceCwd(service);
     const envPath = resolveEnvFilePath(cwd, service.envFile);
-    await writeEnvFile(envPath, content);
-    void vscode.window.showInformationMessage(`Saved ${service.envFile} (${service.name})`);
+    const uri = vscode.Uri.file(envPath);
+    try {
+      await vscode.workspace.fs.stat(uri);
+    } catch {
+      await vscode.workspace.fs.writeFile(uri, new Uint8Array());
+    }
+    // Prefer vscode.open: Cursor/VS Code may refuse openTextDocument for .env
+    // ("Documents above the size limit cannot be synchronized with extensions").
+    await vscode.commands.executeCommand("vscode.open", uri, {
+      viewColumn: vscode.ViewColumn.Active,
+      preview: false,
+      preserveFocus: false,
+    });
   }
 
   private async buildSnapshots(): Promise<ServiceSnapshot[]> {
@@ -242,12 +312,6 @@ export class DevPanelView {
     const snapshots: ServiceSnapshot[] = [];
 
     for (const service of services) {
-      let envContent = "";
-      if (service.envFile) {
-        envContent = await readEnvFile(
-          resolveEnvFilePath(resolveServiceCwd(service), service.envFile),
-        );
-      }
       snapshots.push({
         id: service.id,
         name: service.name,
@@ -255,7 +319,6 @@ export class DevPanelView {
         commandLabel: `${service.command} ${(service.args ?? []).join(" ")}`.trim(),
         state: this.actions.getState(service.id),
         envFile: service.envFile ?? null,
-        envContent,
         logs: this.processManager.getLogs(service.id),
         kind: service.kind,
         appUrl: service.appUrl ?? null,
@@ -304,18 +367,38 @@ export class DevPanelView {
 
   private getHtml(): string {
     const nonce = getNonce();
+    const webview = this.panel.webview;
+    const xtermCss = webview.asWebviewUri(
+      vscode.Uri.joinPath(this.extensionUri, "media", "vendor", "xterm", "xterm.css"),
+    );
+    const xtermJs = webview.asWebviewUri(
+      vscode.Uri.joinPath(this.extensionUri, "media", "vendor", "xterm", "xterm.js"),
+    );
+    const fitJs = webview.asWebviewUri(
+      vscode.Uri.joinPath(this.extensionUri, "media", "vendor", "xterm", "addon-fit.js"),
+    );
+    const terminalTypography = resolveTerminalTypography();
+    const csp = [
+      "default-src 'none'",
+      `style-src ${webview.cspSource} 'unsafe-inline'`,
+      `script-src 'nonce-${nonce}' ${webview.cspSource}`,
+      `font-src ${webview.cspSource} data:`,
+    ].join("; ");
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+  <meta http-equiv="Content-Security-Policy" content="${csp}" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DevPanel</title>
+  <link rel="stylesheet" href="${xtermCss}" />
   <style>
     :root {
       color-scheme: light dark;
       --gap: 12px;
       --border: color-mix(in srgb, var(--vscode-foreground) 18%, transparent);
+      --devpanel-terminal-font-family: ${cssString(terminalTypography.fontFamily)};
+      --devpanel-terminal-font-size: ${terminalTypography.fontSize}px;
     }
     * { box-sizing: border-box; }
     body {
@@ -511,6 +594,64 @@ export class DevPanelView {
     .section.logs-section {
       min-height: 14rem;
     }
+    .panel-tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      padding: 0 6px;
+    }
+    .panel-tab {
+      appearance: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: inherit;
+      opacity: 0.65;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    .panel-tab:hover { opacity: 0.9; }
+    .panel-tab[data-active="true"] {
+      opacity: 1;
+      border-bottom-color: var(--vscode-focusBorder, var(--vscode-button-background));
+    }
+    .panel-panes {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+    .panel-pane {
+      display: none;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+    .service[data-tab="logs"] .panel-pane[data-pane="logs"],
+    .service[data-tab="terminal"] .panel-pane[data-pane="terminal"] {
+      display: flex;
+    }
+    .terminal-host {
+      flex: 1;
+      min-height: 14rem;
+      padding: 4px;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--vscode-editor-background) 88%, black);
+      font-family: var(--devpanel-terminal-font-family);
+      font-size: var(--devpanel-terminal-font-size);
+    }
+    .terminal-host .xterm {
+      height: 100%;
+      padding: 4px;
+      font-family: var(--devpanel-terminal-font-family);
+    }
+    .terminal-host .xterm-viewport {
+      overflow-y: auto !important;
+    }
     .section-header {
       padding: 6px 10px;
       font-size: 0.8rem;
@@ -540,39 +681,6 @@ export class DevPanelView {
     }
     .log-stderr { color: var(--vscode-errorForeground); }
     .log-system { opacity: 0.6; font-style: italic; }
-    .env-modal-dialog {
-      width: min(48rem, 100%);
-      height: min(36rem, 100%);
-    }
-    .env-modal-body {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      flex: 1;
-    }
-    .env-modal-editor {
-      flex: 1;
-      width: 100%;
-      min-height: 0;
-      border: 0;
-      resize: none;
-      padding: 12px 14px;
-      white-space: pre;
-      overflow-wrap: normal;
-      overflow: auto;
-      font-family: var(--vscode-editor-font-family);
-      font-size: var(--vscode-editor-font-size);
-      color: var(--vscode-input-foreground);
-      background: color-mix(in srgb, var(--vscode-editor-background) 88%, black);
-    }
-    .env-modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      padding: 12px 16px;
-      border-top: 1px solid var(--border);
-      flex-shrink: 0;
-    }
     .empty {
       opacity: 0.7;
       padding: 24px 8px;
@@ -808,24 +916,8 @@ export class DevPanelView {
       </div>
     </div>
   </div>
-  <div id="envModal" class="gh-modal" hidden>
-    <div class="gh-modal-backdrop" data-close-env-modal></div>
-    <div class="gh-modal-dialog env-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="envModalTitle">
-      <div class="gh-modal-header">
-        <div>
-          <div id="envModalTitle" class="gh-modal-title">Editar env</div>
-          <div id="envModalSub" class="gh-modal-sub"></div>
-        </div>
-      </div>
-      <div class="env-modal-body">
-        <textarea id="envModalEditor" class="env-modal-editor" spellcheck="false" wrap="off"></textarea>
-        <div class="env-modal-footer">
-          <button id="envModalCancel" class="secondary" type="button">Cancelar</button>
-          <button id="envModalSave" type="button">Salvar</button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <script nonce="${nonce}" src="${xtermJs}"></script>
+  <script nonce="${nonce}" src="${fitJs}"></script>
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
     const servicesEl = document.getElementById('services');
@@ -834,6 +926,8 @@ export class DevPanelView {
     const layoutSelect = document.getElementById('layoutSelect');
     const editModeBtn = document.getElementById('btnEditMode');
     const cards = new Map();
+    const terminals = new Map();
+    const terminalTypography = ${JSON.stringify(terminalTypography)};
     const savedState = vscode.getState() || {};
     let editMode = Boolean(savedState.editMode);
 
@@ -1013,57 +1107,8 @@ export class DevPanelView {
     });
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
-      if (!envModal.hidden) {
-        closeEnvModal();
-        return;
-      }
       if (!ghModal.hidden) {
         closeGithubModal();
-      }
-    });
-
-    const envModal = document.getElementById('envModal');
-    const envModalTitle = document.getElementById('envModalTitle');
-    const envModalSub = document.getElementById('envModalSub');
-    const envModalEditor = document.getElementById('envModalEditor');
-    const envModalSave = document.getElementById('envModalSave');
-    const envByService = new Map();
-    let openEnvServiceId = null;
-
-    function closeEnvModal() {
-      openEnvServiceId = null;
-      envModal.hidden = true;
-    }
-
-    function openEnvModal(serviceId) {
-      const env = envByService.get(serviceId);
-      if (!env || !env.envFile) {
-        return;
-      }
-      openEnvServiceId = serviceId;
-      envModalTitle.textContent = 'Editar env · ' + env.name;
-      envModalSub.textContent = env.envFile;
-      envModalEditor.value = env.content || '';
-      envModal.hidden = false;
-      envModalEditor.focus();
-    }
-
-    function saveOpenEnv() {
-      if (!openEnvServiceId) return;
-      const env = envByService.get(openEnvServiceId);
-      if (!env || !env.envFile) return;
-      const content = envModalEditor.value;
-      env.content = content;
-      vscode.postMessage({ type: 'saveEnv', serviceId: openEnvServiceId, content });
-    }
-
-    document.getElementById('envModalCancel').addEventListener('click', closeEnvModal);
-    document.querySelector('[data-close-env-modal]').addEventListener('click', closeEnvModal);
-    envModalSave.addEventListener('click', saveOpenEnv);
-    envModalEditor.addEventListener('keydown', (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-        event.preventDefault();
-        saveOpenEnv();
       }
     });
 
@@ -1091,6 +1136,144 @@ export class DevPanelView {
       row.textContent = line.text;
       logsEl.appendChild(row);
       logsEl.scrollTop = logsEl.scrollHeight;
+    }
+
+    function disposeTerminal(serviceId) {
+      const state = terminals.get(serviceId);
+      if (!state) return;
+      state.observer?.disconnect();
+      state.term.dispose();
+      terminals.delete(serviceId);
+    }
+
+    function disposeAllTerminals() {
+      for (const serviceId of [...terminals.keys()]) {
+        disposeTerminal(serviceId);
+      }
+    }
+
+    function setCardTab(card, tab) {
+      const next = tab === 'terminal' ? 'terminal' : 'logs';
+      card.dataset.tab = next;
+      for (const button of card.querySelectorAll('.panel-tab')) {
+        button.dataset.active = button.dataset.tab === next ? 'true' : 'false';
+      }
+      if (next === 'terminal') {
+        ensureTerminal(card);
+      }
+    }
+
+    function ensureTerminal(card) {
+      const serviceId = card.dataset.serviceId;
+      const host = card.querySelector('.terminal-host');
+      if (!host || typeof Terminal === 'undefined') {
+        return;
+      }
+      let state = terminals.get(serviceId);
+      if (!state) {
+        const term = new Terminal({
+          convertEol: false,
+          cursorBlink: true,
+          fontFamily: terminalTypography.fontFamily,
+          fontSize: terminalTypography.fontSize,
+          fontWeight: terminalTypography.fontWeight,
+          fontWeightBold: terminalTypography.fontWeightBold,
+          letterSpacing: terminalTypography.letterSpacing,
+          lineHeight: terminalTypography.lineHeight,
+          theme: {
+            background: '#00000000',
+            foreground: getComputedStyle(document.body).color || '#cccccc',
+            cursor: getComputedStyle(document.body).color || '#cccccc',
+            selectionBackground: 'rgba(128, 128, 128, 0.45)',
+          },
+        });
+        const fit = new FitAddon.FitAddon();
+        term.loadAddon(fit);
+        term.open(host);
+        const attachAfterLayout = () => {
+          fit.fit();
+          vscode.postMessage({
+            type: 'terminalAttach',
+            serviceId,
+            cols: Math.max(term.cols, 40),
+            rows: Math.max(term.rows, 8),
+          });
+          term.focus();
+        };
+        requestAnimationFrame(() => requestAnimationFrame(attachAfterLayout));
+        term.onData((data) => {
+          vscode.postMessage({ type: 'terminalInput', serviceId, data });
+        });
+        term.attachCustomKeyEventHandler((event) => {
+          if (event.type !== 'keydown') return true;
+          const key = event.key.toLowerCase();
+          const mod = event.ctrlKey || event.metaKey;
+          if (!mod) return true;
+
+          if (key === 'c') {
+            const selection = term.getSelection();
+            if (selection || event.shiftKey) {
+              if (selection) {
+                vscode.postMessage({ type: 'clipboardWrite', text: selection });
+              }
+              return false;
+            }
+            return true;
+          }
+
+          if (key === 'v') {
+            vscode.postMessage({ type: 'clipboardRead', serviceId });
+            return false;
+          }
+
+          return true;
+        });
+        host.addEventListener('copy', (event) => {
+          const selection = term.getSelection();
+          if (!selection) return;
+          event.preventDefault();
+          vscode.postMessage({ type: 'clipboardWrite', text: selection });
+        });
+        host.addEventListener('paste', (event) => {
+          event.preventDefault();
+          vscode.postMessage({ type: 'clipboardRead', serviceId });
+        });
+        const observer = new ResizeObserver(() => {
+          if (card.dataset.tab !== 'terminal') return;
+          fit.fit();
+          vscode.postMessage({
+            type: 'terminalResize',
+            serviceId,
+            cols: term.cols,
+            rows: term.rows,
+          });
+        });
+        observer.observe(host);
+        state = { term, fit, observer };
+        terminals.set(serviceId, state);
+      } else {
+        state.fit.fit();
+        state.term.focus();
+        vscode.postMessage({
+          type: 'terminalResize',
+          serviceId,
+          cols: state.term.cols,
+          rows: state.term.rows,
+        });
+      }
+    }
+
+    function writeTerminal(serviceId, data) {
+      const state = terminals.get(serviceId);
+      if (state) state.term.write(data);
+    }
+
+    function applyTerminalScrollback(serviceId, data) {
+      const state = terminals.get(serviceId);
+      if (!state) return;
+      state.term.reset();
+      if (data) state.term.write(data);
+      state.term.focus();
     }
 
     function renderHidden(hidden) {
@@ -1167,23 +1350,27 @@ export class DevPanelView {
         </div>
         <div class="body">
           <section class="section logs-section">
-            <div class="section-header"><span>Logs</span></div>
-            <pre class="logs"></pre>
+            <div class="panel-tabs" role="tablist">
+              <button type="button" class="panel-tab" data-tab="logs" data-active="true" role="tab">Logs</button>
+              <button type="button" class="panel-tab" data-tab="terminal" data-active="false" role="tab">Terminal</button>
+            </div>
+            <div class="panel-panes">
+              <div class="panel-pane" data-pane="logs">
+                <pre class="logs"></pre>
+              </div>
+              <div class="panel-pane" data-pane="terminal">
+                <div class="terminal-host"></div>
+              </div>
+            </div>
           </section>
         </div>
       \`;
 
+      card.dataset.tab = 'logs';
       card.querySelector('.service-title').textContent = service.name;
       card.querySelector('.command').textContent = service.commandLabel;
       card.querySelector('.cwd').textContent = service.cwd;
       card.querySelector('.source-badge').textContent = service.source === 'manual' ? 'manual' : 'detectado';
-      envByService.set(service.id, {
-        content: openEnvServiceId === service.id
-          ? (envByService.get(service.id)?.content ?? service.envContent ?? "")
-          : (service.envContent || ""),
-        envFile: service.envFile || null,
-        name: service.name,
-      });
       card.querySelector('[data-action="editEnv"]').disabled = !service.envFile;
 
       const hideBtn = card.querySelector('[data-action="hide"]');
@@ -1215,13 +1402,19 @@ export class DevPanelView {
       setActions(card, service.state);
       applyGithub(card, service.github);
 
+      card.querySelector('.panel-tabs').addEventListener('click', (event) => {
+        const tabButton = event.target.closest('.panel-tab');
+        if (!tabButton) return;
+        setCardTab(card, tabButton.dataset.tab);
+      });
+
       card.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-action]');
         if (!button) return;
         const action = button.dataset.action;
         const serviceId = service.id;
         if (action === 'editEnv') {
-          openEnvModal(serviceId);
+          vscode.postMessage({ type: 'openEnv', serviceId });
           return;
         }
         if (action === 'clear') {
@@ -1256,6 +1449,7 @@ export class DevPanelView {
     }
 
     function renderSnapshot(services, hidden) {
+      disposeAllTerminals();
       servicesEl.textContent = '';
       cards.clear();
       renderHidden(hidden || []);
@@ -1302,6 +1496,21 @@ export class DevPanelView {
           ghModalLogs.textContent = message.logs || '(sem logs)';
         }
       }
+      if (message.type === 'terminalData') {
+        writeTerminal(message.serviceId, message.data);
+      }
+      if (message.type === 'terminalScrollback') {
+        applyTerminalScrollback(message.serviceId, message.data || '');
+      }
+      if (message.type === 'terminalExit') {
+        writeTerminal(
+          message.serviceId,
+          '\\r\\n[process exited' +
+            (message.exitCode != null ? ' with code ' + message.exitCode : '') +
+            ']\\r\\n',
+        );
+        disposeTerminal(message.serviceId);
+      }
       if (message.type === 'error') {
         errorEl.textContent = message.message;
       }
@@ -1320,6 +1529,113 @@ export class DevPanelView {
 </body>
 </html>`;
   }
+}
+
+function cssString(value: string): string {
+  return JSON.stringify(value).slice(1, -1);
+}
+
+const TERMINAL_FONT_FALLBACKS = [
+  "MesloLGS NF",
+  "Symbols Nerd Font Mono",
+  "JetBrainsMono Nerd Font",
+  "FiraCode Nerd Font Mono",
+  "Hack Nerd Font Mono",
+  "Noto Mono Nerd Font",
+  "Menlo",
+  "Monaco",
+  "Courier New",
+  "monospace",
+] as const;
+
+function quoteFontName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    return "monospace";
+  }
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed;
+  }
+  if (/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  return `"${trimmed.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+function resolveTerminalTypography(): {
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: string | number;
+  fontWeightBold: string | number;
+  letterSpacing: number;
+  lineHeight: number;
+} {
+  const terminal = vscode.workspace.getConfiguration("terminal.integrated");
+  const editor = vscode.workspace.getConfiguration("editor");
+
+  const configuredFamily =
+    readStringSetting(terminal, "fontFamily") || readStringSetting(editor, "fontFamily");
+  const fallbacks = TERMINAL_FONT_FALLBACKS.map(quoteFontName).join(", ");
+  const fontFamily = configuredFamily
+    ? `${configuredFamily}, ${fallbacks}`
+    : fallbacks;
+
+  const fontSize = readPositiveNumber(terminal.get("fontSize"))
+    ?? readPositiveNumber(editor.get("fontSize"))
+    ?? 13;
+
+  const fontWeight = readFontWeight(terminal.get("fontWeight")) ?? "normal";
+  const fontWeightBold = readFontWeight(terminal.get("fontWeightBold")) ?? "bold";
+  const letterSpacing = readFiniteNumber(terminal.get("letterSpacing")) ?? 0;
+  const lineHeight = readPositiveNumber(terminal.get("lineHeight")) ?? 1;
+
+  return {
+    fontFamily,
+    fontSize: Math.round(fontSize),
+    fontWeight,
+    fontWeightBold,
+    letterSpacing,
+    lineHeight,
+  };
+}
+
+function readStringSetting(
+  config: vscode.WorkspaceConfiguration,
+  key: string,
+): string | undefined {
+  const value = config.get<string>(key);
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function readPositiveNumber(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return undefined;
+  }
+  return value;
+}
+
+function readFiniteNumber(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return undefined;
+  }
+  return value;
+}
+
+function readFontWeight(value: unknown): string | number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string" && value.trim()) {
+    return value.trim();
+  }
+  return undefined;
 }
 
 function getNonce(): string {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Abas **Logs** / **Terminal** em cada card (xterm + PTY no cwd do serviço)
+- Terminal usa tipografia do `terminal.integrated` (fonte, tamanho, peso, line height)
+- Copiar/colar no terminal via clipboard do editor
+- **Editar env** abre o arquivo no editor nativo da IDE (`vscode.open`, sem modal stale)
+- Não recria cards a cada start/stop (preserva terminal aberto)
+
 ## 0.2.2
 
 - Ignora pastas de build (`dist`, `build`, `out`, etc.) no discovery de subpastas
