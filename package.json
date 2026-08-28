@@ -2,9 +2,10 @@
   "name": "devpanel",
   "displayName": "DevPanel",
   "description": "Orchestrate local Node services, edit env files, and debug with native breakpoints.",
-  "version": "0.3.1",
+  "version": "0.3.4",
   "publisher": "fidelesdev",
   "license": "MIT",
+  "icon": "media/icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/fidelesdev/DevPanel-extension.git"
@@ -21,7 +22,8 @@
     "Other"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onView:devPanel.services"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -66,7 +68,7 @@
         {
           "id": "devPanel",
           "title": "DevPanel",
-          "icon": "media/icon.svg"
+          "icon": "media/activity-icon.svg"
         }
       ]
     },

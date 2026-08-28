@@ -1,107 +1,104 @@
 # DevPanel
 
-Extensão para **VS Code** (e editores compatíveis) que orquestra serviços Node locais: start/stop/restart em paralelo, logs, `.env`, debug com breakpoints nativos e o último GitHub Actions da branch.
+**Orquestre serviços Node locais no VS Code e no Cursor** — start, stop, restart, logs, terminal embutido, `.env` e debug com breakpoints nativos, tudo em um painel.
 
-Repositório: [fidelesdev/DevPanel-extension](https://github.com/fidelesdev/DevPanel-extension)
+## O que é
 
-## O que faz
+O DevPanel detecta automaticamente projetos Node no workspace (monorepos, pastas simples ou `.code-workspace`) e mostra cada serviço em um card. Você controla processos, logs, shell no diretório do serviço e sessões de debug sem sair do editor.
 
-- Detecta serviços automaticamente (sem `services.json`)
-- Painel em grid: vários serviços ao mesmo tempo
-- Abas **Logs** e **Terminal** por serviço (shell no cwd do projeto)
-- Start / Stop / Restart / Debug
-- Editor de env: abre o arquivo no editor nativo da IDE
-- Debug Nest e Next (server, client, full stack + Chrome/Edge)
-- Esconder, restaurar e adicionar pastas manualmente
-- Badge do último Actions da branch; clique abre modal com jobs e logs
+## Início rápido
 
-## Requisitos
+1. Abra uma pasta com um ou mais projetos Node (`package.json` com scripts)
+2. Abra o DevPanel por um destes caminhos:
+   - **Activity Bar** — ícone do DevPanel na barra lateral esquerda
+   - **Status Bar** — item **DevPanel** na barra inferior
+   - **Command Palette** — `Ctrl+Shift+P` → **DevPanel: Open**
+3. Nos cards detectados, use **Start**, **Stop**, **Restart** ou **Debug**
 
-- VS Code 1.85+ (ou editor compatível com a API de extensões)
-- Node.js 18+
-- Para Actions: [GitHub CLI](https://cli.github.com/) autenticado (`gh auth login`)
+## Recursos
 
-## Install (desenvolvimento)
+- **Discovery automático** — sem `services.json`; detecta `package.json` com scripts
+- **Painel em grid** — vários serviços lado a lado
+- **Logs e terminal** — abas por serviço; terminal no `cwd` do projeto
+- **Start / Stop / Restart / Debug** — debug Nest e Next (server, client, full stack)
+- **Editor de env** — abre `.env` no editor nativo da IDE
+- **GitHub Actions** — badge da branch atual; clique abre jobs e logs (requer `gh` autenticado)
+- **Gerenciar serviços** — esconder detectados, adicionar pastas manualmente, restaurar ocultos
 
-```bash
-git clone git@github.com:fidelesdev/DevPanel-extension.git
-cd DevPanel-extension
-npm install
-npm run build
-```
+## Como usar
 
-Symlink para a pasta de extensões do editor (ajuste o destino):
+### Abrir o painel
 
-```bash
-# VS Code
-mkdir -p ~/.vscode/extensions
-ln -sfn "$(pwd)" ~/.vscode/extensions/fidelesdev.devpanel-0.3.0
+- **Activity Bar:** clique no ícone do DevPanel — a sidebar **Services** abre e o painel em grid é exibido
+- **Status Bar:** clique em **DevPanel** na barra inferior
+- **Command Palette:** `Ctrl+Shift+P` → **DevPanel: Open**
 
-# Outros editores compatíveis (ex.: Cursor)
-mkdir -p ~/.cursor/extensions
-ln -sfn "$(pwd)" ~/.cursor/extensions/fidelesdev.devpanel-0.3.0
-```
+A sidebar **Services** também permite start/stop rápido na lista de serviços.
 
-Reinicie o editor. Activity bar → **DevPanel**, ou `Ctrl+Shift+P` → `DevPanel: Open`.
+### Controlar serviços
 
-VSIX:
+Cada card mostra nome, status, comando e ações. Para um serviço parado, clique **Start** ou **Debug**. Com o serviço rodando, use **Stop** ou **Restart**. O mesmo fluxo funciona pelos ícones inline na sidebar **Services**.
 
-```bash
-npm run package
-# Extensions → Install from VSIX
-```
+### Logs e terminal
 
-## Uso
+- **Logs** — saída do processo em tempo real
+- **Terminal** — shell interativo no diretório do serviço (migrations, testes pontuais, etc.)
 
-1. Abra a pasta do serviço Node, um monorepo, ou um `.code-workspace`
-2. Abra o DevPanel
-3. Rode e debugue os serviços; breakpoints usam a UI nativa do editor
+As abas são independentes: você pode alternar entre Logs e Terminal sem perder o shell aberto.
 
-**Editar serviços** no topo: esconder detectados, remover manuais, adicionar pasta com `package.json`.
+### Debug com breakpoints
 
-Preferências ficam em `.devpanel/config.json` na raiz do workspace.
+Clique **Debug** no card. Para **Next.js**, escolha *Server-side*, *Client-side* ou *Full stack*. Coloque breakpoints no código e dispare a rota — a execução pausa na UI nativa de debug do editor.
 
-### Discovery
+### Variáveis de ambiente
 
-| Como o editor abriu | Candidatos |
-| --- | --- |
-| `.code-workspace` (multi-root) | cada pasta do workspace |
-| pasta simples | a própria raiz (se for um serviço Node) **e** cada subpasta direta |
-
-Só entram pastas com `package.json` **e** pelo menos um script.
-
-Script inferido: `dev` → `start:dev` → `develop` → `start` → primeiro script.
-
-Package manager: `pnpm` / `yarn` / `bun` / `npm` (lockfile).
-
-Env: `.env.local` → `.env.development` → `.env`.
-
-Debug: portas `9229`, `9230`, … por serviço.
-
-### Debug Next
-
-No card Next: **Server-side**, **Client-side** ou **Full stack**. Client/Full pedem browser (Chrome padrão).
-
-URL: `PORT` / `APP_URL` / `NEXT_PUBLIC_APP_URL` no env, senão `http://localhost:3000`.
+Clique **Editar env** no card. O arquivo `.env` (ou variante detectada: `.env.local`, `.env.development`) abre no editor nativo. Alterações valem no próximo start/restart.
 
 ### GitHub Actions
 
-O badge **GH** usa o git da pasta do serviço (`origin` GitHub + branch atual). Clique abre o modal (jobs à esquerda, logs à direita). Runs em andamento atualizam a cada ~20s.
+O badge **GH** no card mostra o status do último workflow da branch atual. Clique para abrir o modal com jobs (esquerda) e logs (direita). Runs em andamento atualizam automaticamente.
 
-## Desenvolvimento
+### Gerenciar quais serviços aparecem
 
-```bash
-npm run check   # tsc --noEmit
-npm run watch   # rebuild contínuo
-npm run build
-```
+No topo do painel, use **Editar serviços** para:
+
+- **Esconder** serviços detectados que você não quer ver
+- **Adicionar** manualmente uma pasta com `package.json`
+- **Restaurar** serviços escondidos ou remover entradas manuais
+
+Preferências ficam em `.devpanel/config.json` na raiz do workspace (compatível com `.cursor-dev-panel/` legado).
+
+## Requisitos
+
+| Item | Versão |
+|------|--------|
+| VS Code / Cursor | 1.85+ |
+| Node.js | 18+ |
+| GitHub Actions (opcional) | [GitHub CLI](https://cli.github.com/) autenticado (`gh auth login`) |
+
+## Como os serviços são detectados
+
+| Workspace aberto | O que entra |
+|------------------|-------------|
+| `.code-workspace` (multi-root) | cada pasta do workspace |
+| pasta simples | a raiz (se for Node) **e** cada subpasta direta |
+
+Entram apenas pastas com `package.json` e pelo menos um script npm. Pastas de build (`dist`, `build`, `.next`, etc.) são ignoradas.
+
+**Script usado:** `dev` → `start:dev` → `develop` → `start` → primeiro script disponível.
+
+**Package manager:** detectado pelo lockfile (`pnpm`, `yarn`, `bun` ou `npm`).
 
 ## Limitações
 
-- Só Node
-- Pasta simples: raiz + um nível de subpastas (ignora `dist`/`build`/etc.; use `.code-workspace` ou abra `apps/` para ir mais fundo)
-- Sem Docker
-- Actions depende do `gh`
+- Apenas projetos **Node**
+- Em pasta simples: raiz + um nível de subpastas (use `.code-workspace` ou abra `apps/` para ir mais fundo)
+- Sem integração Docker
+- Badge de Actions depende do `gh` CLI e de repositório GitHub
+
+## Problemas e sugestões
+
+Abra uma issue em [github.com/fidelesdev/DevPanel-extension/issues](https://github.com/fidelesdev/DevPanel-extension/issues).
 
 ## Licença
 

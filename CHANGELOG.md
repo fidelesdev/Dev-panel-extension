@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.4
+
+- Item **DevPanel** na Status Bar (barra inferior) para abrir o painel com um clique
+
+## 0.3.3
+
+- Corrige Activity Bar: `viewsContainers.icon` deve ser `string`, não `{ light, dark }` (container nem era registrado)
+- Ícone da Activity Bar: grid 2×2 em `media/activity-icon.svg`
+
+## 0.3.2
+
+- Ícone visível na Activity Bar (SVG com `fill`, não `stroke`)
+- Ícone da extensão no catálogo (`media/icon.png`)
+- Tree view registrada sempre na ativação (ícone aparece mesmo sem workspace)
+- Clique na Activity Bar abre o painel em grid
+- Corrige start/stop/debug na sidebar (argumentos do comando repassados)
+- README reescrito para usuários finais, com placeholders para GIFs
+
 ## 0.3.1
 
 - Corrige `devPanel.open not found` no catálogo: comandos registram sempre; `node-pty` entra no VSIX

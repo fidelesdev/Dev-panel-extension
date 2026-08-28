@@ -124,12 +124,18 @@ export class ServiceOrchestrator {
     return service;
   }
 
-  resolveServiceId(target?: string | ServiceTreeItem): string {
+  resolveServiceId(target?: string | ServiceTreeItem | vscode.TreeItem): string {
     if (typeof target === "string") {
       return target;
     }
-    if (target instanceof ServiceTreeItem) {
-      return target.service.id;
+    if (target && typeof target === "object") {
+      const treeItem = target as ServiceTreeItem;
+      if (treeItem.service?.id) {
+        return treeItem.service.id;
+      }
+      if (typeof treeItem.id === "string" && this.treeProvider.findService(treeItem.id)) {
+        return treeItem.id;
+      }
     }
     const selected = this.treeProvider.getServices();
     if (selected.length === 1) {

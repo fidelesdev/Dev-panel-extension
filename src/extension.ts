@@ -9,6 +9,7 @@ let orchestratorInit: Promise<void> | undefined;
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   extensionContext = context;
   registerCommands(context);
+  registerStatusBarItem(context);
 
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
@@ -16,6 +17,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
   );
 
+  // Register tree view immediately so the activity bar container stays valid.
   await ensureOrchestrator(context);
 }
 
@@ -26,14 +28,16 @@ export function deactivate(): void {
 }
 
 function registerCommands(context: vscode.ExtensionContext): void {
-  const withError = (action: () => Promise<void>) => async () => {
-    try {
-      await action();
-    } catch (error) {
-      const text = error instanceof Error ? error.message : String(error);
-      void vscode.window.showErrorMessage(`DevPanel: ${text}`);
-    }
-  };
+  const withError =
+    <Args extends unknown[]>(action: (...args: Args) => Promise<void>) =>
+    async (...args: Args) => {
+      try {
+        await action(...args);
+      } catch (error) {
+        const text = error instanceof Error ? error.message : String(error);
+        void vscode.window.showErrorMessage(`DevPanel: ${text}`);
+      }
+    };
 
   context.subscriptions.push(
     vscode.commands.registerCommand(
@@ -41,13 +45,13 @@ function registerCommands(context: vscode.ExtensionContext): void {
       withError(async () => {
         const activeContext = extensionContext ?? context;
         await ensureOrchestrator(activeContext);
-        if (!orchestrator) {
+        if (!vscode.workspace.workspaceFolders?.length) {
           void vscode.window.showInformationMessage(
             "DevPanel: abra uma pasta no workspace para listar serviços.",
           );
           return;
         }
-        orchestrator.openPanel(activeContext);
+        orchestrator?.openPanel(activeContext);
       }),
     ),
     vscode.commands.registerCommand(
@@ -105,10 +109,20 @@ function registerCommands(context: vscode.ExtensionContext): void {
   );
 }
 
+function registerStatusBarItem(context: vscode.ExtensionContext): void {
+  const statusBarItem = vscode.window.createStatusBarItem(
+    vscode.StatusBarAlignment.Left,
+    50,
+  );
+  statusBarItem.name = "DevPanel";
+  statusBarItem.command = "devPanel.open";
+  statusBarItem.text = "$(layout-panel) DevPanel";
+  statusBarItem.tooltip = "Abrir painel DevPanel";
+  statusBarItem.show();
+  context.subscriptions.push(statusBarItem);
+}
+
 async function ensureOrchestrator(context: vscode.ExtensionContext): Promise<void> {
-  if (!vscode.workspace.workspaceFolders?.length) {
-    return;
-  }
   if (orchestrator) {
     return;
   }
@@ -121,15 +135,31 @@ async function ensureOrchestrator(context: vscode.ExtensionContext): Promise<voi
     const instance = new ServiceOrchestrator();
     instance.debugController.registerSessionListeners(context);
 
-    context.subscriptions.push(
-      vscode.window.registerTreeDataProvider("devPanel.services", instance.treeProvider),
-    );
+    const treeView = vscode.window.createTreeView("devPanel.services", {
+      treeDataProvider: instance.treeProvider,
+    });
+    treeView.onDidChangeVisibility((event) => {
+      if (!event.visible) {
+        return;
+      }
+      const activeContext = extensionContext ?? context;
+      if (!vscode.workspace.workspaceFolders?.length) {
+        void vscode.window.showInformationMessage(
+          "DevPanel: abra uma pasta no workspace para listar serviços.",
+        );
+        return;
+      }
+      instance.openPanel(activeContext);
+    });
+    context.subscriptions.push(treeView);
 
-    try {
-      await instance.reloadServices();
-    } catch (error) {
-      const text = error instanceof Error ? error.message : String(error);
-      void vscode.window.showErrorMessage(`DevPanel: failed to discover services — ${text}`);
+    if (vscode.workspace.workspaceFolders?.length) {
+      try {
+        await instance.reloadServices();
+      } catch (error) {
+        const text = error instanceof Error ? error.message : String(error);
+        void vscode.window.showErrorMessage(`DevPanel: failed to discover services — ${text}`);
+      }
     }
 
     context.subscriptions.push({
