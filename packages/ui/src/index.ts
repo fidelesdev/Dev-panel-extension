@@ -5,6 +5,7 @@ export { mountDevPanel, type MountOptions } from "./app";
 export {
   createRpcClient,
   parsePersistedState,
+  type Appearance,
   type Density,
   parseTerminalTypography,
   type HostBridge,

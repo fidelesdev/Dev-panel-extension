@@ -13,10 +13,14 @@ export type Transport = {
 };
 
 export type Density = "comfortable" | "compact";
+export type Appearance = "system" | "light" | "dark";
+
+const APPEARANCES: readonly Appearance[] = ["system", "light", "dark"];
 
 export type PersistedUiState = {
   activeProjectId?: string;
   density?: Density;
+  appearance?: Appearance;
   /** Last selected service per project id. */
   selectedServices?: Record<string, string>;
 };
@@ -32,6 +36,8 @@ export type HostBridge = {
   loadState(): PersistedUiState;
   saveState(state: PersistedUiState): void;
   openDevTools?(inspector: InspectorInfo): Promise<void>;
+  /** Hosts with their own theme (desktop) offer light/dark; the extension follows the editor. */
+  supportsAppearance?: boolean;
 };
 
 export type TerminalTypography = {
@@ -98,6 +104,7 @@ export function parsePersistedState(value: unknown): PersistedUiState {
   return {
     activeProjectId: typeof value.activeProjectId === "string" ? value.activeProjectId : undefined,
     density: value.density === "compact" || value.density === "comfortable" ? value.density : undefined,
+    appearance: APPEARANCES.find((appearance) => appearance === value.appearance),
     selectedServices: Object.fromEntries(
       Object.entries(selected).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
     ),

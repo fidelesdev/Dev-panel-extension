@@ -51,3 +51,43 @@
   --dp-c-purple: #a996dc;
   --dp-on-color: #16191f;
 }
+
+/* Paper appearance: the same world inverted, ink on paper. The paper project field turns to ink
+   so it stays visible on the ground. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --dp-bg: #f2f0ea;
+  --dp-surface: #e9e6de;
+  --dp-raised: #fbfaf7;
+  --dp-sunken: #eae7df;
+  --dp-hover: #e4e1d8;
+  --dp-selected: #dcd8cd;
+  --dp-seam: #cdc8bc;
+  --dp-text: #1b1e24;
+  --dp-text-muted: #565961;
+  --dp-text-faint: #63666d;
+  --dp-input: #fbfaf7;
+  --dp-input-text: #1b1e24;
+  --dp-input-border: #c4beb1;
+  --dp-button: #e4e1d8;
+  --dp-button-text: #1b1e24;
+  --dp-button-hover: #dcd8cd;
+  --dp-accent: #1b1e24;
+  --dp-accent-text: #f2f0ea;
+  --dp-accent-hover: #2c3039;
+  --dp-focus: #2f55d4;
+  --dp-link: #2442b0;
+  --dp-selection: rgb(47 85 212 / 0.25);
+  --dp-scroll: #c9c4b8;
+  --dp-scroll-hover: #aea89a;
+  --dp-shadow: 0 12px 32px rgb(27 30 36 / 0.18);
+
+  --dp-ok: #17784b;
+  --dp-debug: #8a6300;
+  --dp-danger: #c03a22;
+  --dp-mark-idle: #7d8088;
+
+  --dp-hue-2: #b8762e;
+  --dp-hue-3: #7a68b3;
+  --dp-hue-4: #1b1e24;
+}

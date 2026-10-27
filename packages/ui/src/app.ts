@@ -35,7 +35,7 @@ import {
 } from "./serviceList";
 import { TerminalPool } from "./terminalPool";
 import { Toasts } from "./toasts";
-import type { Density, HostBridge, PersistedUiState, TerminalTypography, Transport } from "./transport";
+import type { Appearance, Density, HostBridge, PersistedUiState, TerminalTypography, Transport } from "./transport";
 
 export type MountOptions = {
   transport: Transport;
@@ -91,6 +91,7 @@ class DevPanelApp {
   private readonly projectSummary = byId<HTMLParagraphElement>("projectSummary");
   private readonly projectBadge = byId<HTMLSpanElement>("projectBadge");
   private readonly detailEmpty = byId<HTMLDivElement>("detailEmpty");
+  private readonly systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
   private readonly rail = new ProjectRail((projectId) => void this.switchProject(projectId));
   private readonly list = new ServiceList({
@@ -165,6 +166,10 @@ class DevPanelApp {
 
   async start(): Promise<void> {
     this.shell.dataset.density = this.uiState.density ?? "comfortable";
+    if (this.options.host.supportsAppearance) {
+      this.applyAppearance(this.uiState.appearance ?? "system");
+      this.systemDark.addEventListener("change", () => this.applyAppearance(this.uiState.appearance ?? "system"));
+    }
     this.bindHeader();
     this.bindShortcuts();
     this.options.transport.onEvent((event) => this.handleEvent(event));
@@ -500,6 +505,18 @@ class DevPanelApp {
     this.persist({ density });
   }
 
+  /** The theme stylesheet keys off `data-theme`; "system" resolves through the OS preference. */
+  private applyAppearance(appearance: Appearance): void {
+    const theme = appearance === "system" ? (this.systemDark.matches ? "dark" : "light") : appearance;
+    document.documentElement.dataset.theme = theme;
+    this.terminals.refreshTheme();
+  }
+
+  private setAppearance(appearance: Appearance): void {
+    this.persist({ appearance });
+    this.applyAppearance(appearance);
+  }
+
   // ── Actions ──────────────────────────────────────────────────────────────
 
   private toggleService(serviceId: string): void {
@@ -659,6 +676,24 @@ class DevPanelApp {
       checked: this.shell.dataset.density === "compact",
       onSelect: () => this.setDensity(this.shell.dataset.density === "compact" ? "comfortable" : "compact"),
     });
+    if (this.options.host.supportsAppearance) {
+      const current = this.uiState.appearance ?? "system";
+      const themes: Array<{ appearance: Appearance; label: string }> = [
+        { appearance: "system", label: t("menu.themeSystem") },
+        { appearance: "light", label: t("menu.themeLight") },
+        { appearance: "dark", label: t("menu.themeDark") },
+      ];
+      themes.forEach(({ appearance, label }, index) =>
+        items.push({
+          key: `theme-${appearance}`,
+          label,
+          radio: true,
+          checked: appearance === current,
+          separated: index === 0,
+          onSelect: () => this.setAppearance(appearance),
+        }),
+      );
+    }
     if (this.capabilities.mcpInstaller) {
       items.push({
         key: "mcp",

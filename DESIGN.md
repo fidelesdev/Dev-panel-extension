@@ -21,6 +21,28 @@ colors:
   project-lilac: "#8e7cc3"
   project-paper: "#ede9e1"
   scrim: "rgb(0 0 0 / 0.55)"
+  paper-ground: "#f2f0ea"
+  paper-surface: "#e9e6de"
+  paper-raised: "#fbfaf7"
+  paper-sunken: "#eae7df"
+  paper-hover: "#e4e1d8"
+  paper-selected: "#dcd8cd"
+  paper-seam: "#cdc8bc"
+  paper-input-border: "#c4beb1"
+  ink: "#1b1e24"
+  ink-hover: "#2c3039"
+  ink-muted: "#565961"
+  ink-faint: "#63666d"
+  paper-focus: "#2f55d4"
+  paper-link: "#2442b0"
+  paper-scroll: "#c9c4b8"
+  paper-scroll-hover: "#aea89a"
+  paper-running: "#17784b"
+  paper-debugging: "#8a6300"
+  paper-crashed: "#c03a22"
+  paper-idle: "#7d8088"
+  paper-project-ochre: "#b8762e"
+  paper-project-lilac: "#7a68b3"
 typography:
   headline:
     fontFamily: "system-ui, Segoe UI, Ubuntu, Noto Sans, sans-serif"
@@ -131,6 +153,9 @@ Ink and paper carry the surface; four saturated hues are reserved for state and 
 - **Seam** (seam): every divider and control border, always 1px.
 - **Muted / faint paper** (paper-muted, paper-faint): secondary text and timestamps; both stay above 4.5:1 on the ground.
 - **Focus cobalt** (focus-cobalt): the 2px focus ring, and nothing else.
+
+### Paper appearance (desktop light theme)
+The desktop app offers system, light and dark themes. The light theme is the same world inverted: paper ground (paper-ground) with ink text (ink), the primary action filled in ink, state colours deepened (paper-running, paper-debugging, paper-crashed) to keep AA on paper, and the paper project field turned to ink so it stays visible. Tokens switch through `data-theme="light"` on the root; "system" follows the OS preference live.
 
 ### Named Rules
 **The Two Jobs Rule.** Saturated colour only identifies a project or a state. A hue that does neither is decoration and gets removed.

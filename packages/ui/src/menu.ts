@@ -2,8 +2,10 @@ export type MenuItem = {
   key: string;
   label: string;
   onSelect: () => void;
-  /** Rendered as a checkable item (`menuitemcheckbox`). */
+  /** Rendered as a checkable item (`menuitemcheckbox`, or `menuitemradio` with `radio`). */
   checked?: boolean;
+  /** One choice of a set, e.g. the theme. */
+  radio?: boolean;
   danger?: boolean;
   /** Draws a divider above the item; keeps risky items away from routine ones. */
   separated?: boolean;
@@ -87,7 +89,7 @@ export class PopoverMenu {
       if (item.checked === undefined) {
         button.setAttribute("role", "menuitem");
       } else {
-        button.setAttribute("role", "menuitemcheckbox");
+        button.setAttribute("role", item.radio ? "menuitemradio" : "menuitemcheckbox");
         button.setAttribute("aria-checked", String(item.checked));
       }
       button.addEventListener("click", () => {

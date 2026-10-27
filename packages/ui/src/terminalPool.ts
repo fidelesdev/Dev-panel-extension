@@ -124,6 +124,14 @@ export class TerminalPool {
     this.terminals.set(serviceId, { term, fit, observer, listeners });
   }
 
+  /** xterm keeps the colours it was created with; called after the panel theme changes. */
+  refreshTheme(): void {
+    const foreground = getComputedStyle(document.body).color || "#cccccc";
+    for (const { term } of this.terminals.values()) {
+      term.options.theme = { ...term.options.theme, foreground, cursor: foreground };
+    }
+  }
+
   write(serviceId: string, data: string): void {
     this.terminals.get(serviceId)?.term.write(data);
   }

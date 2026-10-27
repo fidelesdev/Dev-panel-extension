@@ -50,6 +50,7 @@ const host: HostBridge = {
     }
   },
   saveState: (state) => localStorage.setItem(STATE_KEY, JSON.stringify(state)),
+  supportsAppearance: true,
   openDevTools: async (inspector) => {
     const url = inspector.devtoolsUrl;
     if (!url) {

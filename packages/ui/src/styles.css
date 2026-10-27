@@ -630,7 +630,7 @@ div.row-main { cursor: default; grid-template-columns: 0.875rem minmax(0, 1fr); 
 }
 .menu-item:hover, .menu-item:focus-visible { background: var(--dp-selected); outline: none; }
 .menu-item[data-danger="true"] { color: var(--dp-danger); }
-.menu-item[role="menuitemcheckbox"]::before {
+.menu-item:is([role="menuitemcheckbox"], [role="menuitemradio"])::before {
   content: "";
   width: 0.7rem;
   height: 0.7rem;
