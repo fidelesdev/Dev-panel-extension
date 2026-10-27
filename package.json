@@ -8,12 +8,12 @@
   "icon": "media/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/fidelesdev/DevPanel-extension.git"
+    "url": "https://github.com/fidelesdev/DevPanel.git"
   },
   "bugs": {
-    "url": "https://github.com/fidelesdev/DevPanel-extension/issues"
+    "url": "https://github.com/fidelesdev/DevPanel/issues"
   },
-  "homepage": "https://github.com/fidelesdev/DevPanel-extension#readme",
+  "homepage": "https://github.com/fidelesdev/DevPanel#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
