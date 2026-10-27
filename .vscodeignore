@@ -1,8 +1,17 @@
 .vscode/**
 .github/**
 src/**
+packages/**
+apps/**
+docs/**
+.impeccable/**
+PRODUCT.md
+DESIGN.md
+SESSION.md
+*.vsix
 .gitignore
 tsconfig.json
+tsconfig.base.json
 esbuild.mjs
 **/*.map
 **/*.ts

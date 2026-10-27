@@ -6,23 +6,35 @@ import {
   resolveSpawnCommand,
   shouldUseShell,
 } from "./resolveCommand";
+import { ResourceSampler } from "./resourceUsage";
 import { resolveEnvFilePath, resolveServiceCwd } from "./serviceDiscovery";
 import { stripAnsi } from "./stripAnsi";
 import { killTree } from "./treeKill";
-import type { ServiceConfig, ServiceRuntimeState, ServiceStatus } from "./types";
+import type {
+  LogLine,
+  ResourceUsage,
+  ServiceConfig,
+  ServiceExit,
+  ServiceRuntimeState,
+  ServiceStatus,
+} from "./types";
 
-export type LogLine = {
-  serviceId: string;
-  stream: "stdout" | "stderr" | "system";
-  text: string;
-  timestamp: number;
-};
+export type { LogLine } from "./types";
 
 type ManagedProcess = {
   child: ChildProcess;
   status: ServiceStatus;
   debugPort?: number;
+  url?: string;
+  usage?: ResourceUsage;
 };
+
+const USAGE_INTERVAL_MS = 2000;
+
+/** Dev servers (Next, Vite) print the URL they actually bound, e.g. after falling back to a free port. */
+const LOCAL_URL_PATTERN = /\bLocal:\s+(https?:\/\/\S+)/;
+/** `node --inspect next dev` inspects the CLI; Next then announces the app server's own inspector port. */
+const APP_DEBUG_PORT_PATTERN = /\bDebugger port:\s*(\d+)/;
 
 export type StartOptions = {
   debug?: boolean;
@@ -32,22 +44,34 @@ export type StartOptions = {
   injectNodeOptions?: boolean;
   commandOverride?: string;
   argsOverride?: string[];
+  /** User-defined command line run through the shell; takes precedence over command/args. */
+  commandLine?: string;
 };
 
 export class ProcessManager extends EventEmitter {
   private readonly processes = new Map<string, ManagedProcess>();
+  private readonly exits = new Map<string, ServiceExit>();
+  private readonly stopRequested = new Set<string>();
   private readonly logBuffers = new Map<string, LogLine[]>();
   private readonly maxLogLines = 2000;
+  private usageTimer: NodeJS.Timeout | undefined;
+  private sampler = new ResourceSampler();
+
+  getUsage(serviceId: string): ResourceUsage | undefined {
+    return this.processes.get(serviceId)?.usage;
+  }
 
   getState(serviceId: string): ServiceRuntimeState {
     const managed = this.processes.get(serviceId);
     if (!managed) {
-      return { status: "stopped" };
+      const lastExit = this.exits.get(serviceId);
+      return lastExit ? { status: "stopped", lastExit } : { status: "stopped" };
     }
     return {
       status: managed.status,
       pid: managed.child.pid,
       debugPort: managed.debugPort,
+      url: managed.url,
     };
   }
 
@@ -67,14 +91,12 @@ export class ProcessManager extends EventEmitter {
     }
 
     const cwd = resolveServiceCwd(service);
-    const command = options.commandOverride ?? service.command;
-    const args = options.argsOverride ?? service.args ?? [];
     const env = enrichPathEnv(await this.buildEnv(service, cwd, options));
-    const resolvedCommand = resolveSpawnCommand(command, env);
+    const target = this.resolveSpawnTarget(service, options, env);
 
-    this.appendLog(service.id, "system", `Starting: ${command} ${args.join(" ")}`);
-    if (resolvedCommand !== command) {
-      this.appendLog(service.id, "system", `Resolved command: ${resolvedCommand}`);
+    this.appendLog(service.id, "system", `Starting: ${target.label}`);
+    if (target.resolvedFrom) {
+      this.appendLog(service.id, "system", `Resolved command: ${target.command}`);
     }
     if (options.debug && options.debugPort) {
       this.appendLog(
@@ -85,10 +107,10 @@ export class ProcessManager extends EventEmitter {
       );
     }
 
-    const child = spawn(resolvedCommand, args, {
+    const child = spawn(target.command, target.args, {
       cwd,
       env,
-      shell: shouldUseShell(resolvedCommand),
+      shell: target.shell,
       stdio: ["ignore", "pipe", "pipe"],
     });
 
@@ -97,8 +119,11 @@ export class ProcessManager extends EventEmitter {
       status: options.debug ? "debugging" : "running",
       debugPort: options.debug ? options.debugPort : undefined,
     };
+    this.exits.delete(service.id);
+    this.stopRequested.delete(service.id);
     this.processes.set(service.id, managed);
     this.emit("stateChanged", service.id, this.getState(service.id));
+    this.startUsageSampling();
 
     child.stdout?.on("data", (chunk: Buffer) => {
       this.appendLog(service.id, "stdout", chunk.toString("utf8"));
@@ -109,9 +134,7 @@ export class ProcessManager extends EventEmitter {
 
     child.on("error", (error: Error) => {
       this.appendLog(service.id, "system", `Process error: ${error.message}`);
-      this.processes.delete(service.id);
-      this.emit("stateChanged", service.id, this.getState(service.id));
-      this.emit("exit", service.id, null);
+      this.recordExit(service.id, child, null, null);
     });
 
     child.on("exit", (code: number | null, signal: NodeJS.Signals | null) => {
@@ -120,10 +143,22 @@ export class ProcessManager extends EventEmitter {
         "system",
         `Exited${code !== null ? ` with code ${code}` : ""}${signal ? ` (signal ${signal})` : ""}`,
       );
-      this.processes.delete(service.id);
-      this.emit("stateChanged", service.id, this.getState(service.id));
-      this.emit("exit", service.id, code);
+      this.recordExit(service.id, child, code, signal);
     });
+  }
+
+  /** `error` and `exit` may both fire, and a restart may already own the slot: only the current child counts. */
+  private recordExit(serviceId: string, child: ChildProcess, code: number | null, signal: string | null): void {
+    if (this.processes.get(serviceId)?.child !== child) return;
+    this.exits.set(serviceId, {
+      code,
+      signal,
+      at: Date.now(),
+      requested: this.stopRequested.delete(serviceId),
+    });
+    this.processes.delete(serviceId);
+    this.emit("stateChanged", serviceId, this.getState(serviceId));
+    this.emit("exit", serviceId, code);
   }
 
   async stop(serviceId: string): Promise<void> {
@@ -133,6 +168,7 @@ export class ProcessManager extends EventEmitter {
     }
 
     this.appendLog(serviceId, "system", "Stopping...");
+    this.stopRequested.add(serviceId);
     const pid = managed.child.pid;
     if (pid === undefined) {
       managed.child.kill("SIGTERM");
@@ -156,6 +192,26 @@ export class ProcessManager extends EventEmitter {
   async stopAll(): Promise<void> {
     const ids = [...this.processes.keys()];
     await Promise.all(ids.map((serviceId) => this.stop(serviceId)));
+  }
+
+  private resolveSpawnTarget(
+    service: ServiceConfig,
+    options: StartOptions,
+    env: NodeJS.ProcessEnv,
+  ): { command: string; args: string[]; shell: boolean; label: string; resolvedFrom?: string } {
+    if (options.commandLine) {
+      return { command: options.commandLine, args: [], shell: true, label: options.commandLine };
+    }
+    const command = options.commandOverride ?? service.command;
+    const args = options.argsOverride ?? service.args ?? [];
+    const resolvedCommand = resolveSpawnCommand(command, env);
+    return {
+      command: resolvedCommand,
+      args,
+      shell: shouldUseShell(resolvedCommand),
+      label: `${command} ${args.join(" ")}`,
+      resolvedFrom: resolvedCommand !== command ? command : undefined,
+    };
   }
 
   private async buildEnv(
@@ -217,10 +273,57 @@ export class ProcessManager extends EventEmitter {
       };
       buffer.push(entry);
       this.emit("log", serviceId, entry);
+      if (stream !== "system") {
+        this.trackAnnouncements(serviceId, line);
+      }
     }
     while (buffer.length > this.maxLogLines) {
       buffer.shift();
     }
     this.logBuffers.set(serviceId, buffer);
+  }
+
+  private startUsageSampling(): void {
+    this.usageTimer ??= setInterval(() => void this.sampleUsage(), USAGE_INTERVAL_MS);
+    this.usageTimer.unref();
+  }
+
+  private async sampleUsage(): Promise<void> {
+    if (!this.processes.size) {
+      clearInterval(this.usageTimer);
+      this.usageTimer = undefined;
+      this.sampler = new ResourceSampler();
+      return;
+    }
+    const rootPids = new Map<string, number>();
+    for (const [serviceId, managed] of this.processes) {
+      if (managed.child.pid !== undefined) rootPids.set(serviceId, managed.child.pid);
+    }
+    const usages = await this.sampler.sample(rootPids).catch(() => null);
+    if (!usages) {
+      return;
+    }
+    for (const [serviceId, usage] of usages) {
+      const managed = this.processes.get(serviceId);
+      if (!managed) continue;
+      managed.usage = usage;
+      this.emit("usage", serviceId, usage);
+    }
+  }
+
+  private trackAnnouncements(serviceId: string, line: string): void {
+    const managed = this.processes.get(serviceId);
+    if (!managed) {
+      return;
+    }
+    const url = LOCAL_URL_PATTERN.exec(line)?.[1] ?? managed.url;
+    const announcedPort = Number(APP_DEBUG_PORT_PATTERN.exec(line)?.[1]);
+    const debugPort = managed.debugPort && announcedPort > 0 ? announcedPort : managed.debugPort;
+    if (url === managed.url && debugPort === managed.debugPort) {
+      return;
+    }
+    managed.url = url;
+    managed.debugPort = debugPort;
+    this.emit("stateChanged", serviceId, this.getState(serviceId));
   }
 }

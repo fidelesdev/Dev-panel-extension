@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Título dos serviços editável no modo de edição (vazio volta ao nome detectado)
+- Botão **Configurar ações** no modo de edição:
+  - comandos de Start e Debug editáveis (`${debugPort}` recebe a porta; sem ele, usa `NODE_OPTIONS=--inspect`)
+  - cores de todas as ações a partir da paleta do tema
+  - ações personalizadas que rodam no terminal do card
+- Customizações salvas em `.devpanel/config.json` (`services`, por pasta). Versões anteriores descartam esse campo ao regravar o arquivo
+
 ## 0.3.4
 
 - Item **DevPanel** na Status Bar (barra inferior) para abrir o painel com um clique

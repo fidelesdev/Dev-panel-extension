@@ -2,6 +2,8 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { ServiceConfig } from "./types";
 
+export const DEBUG_PORT_PLACEHOLDER = "${debugPort}";
+
 export type DebugSpawnPlan = {
   command: string;
   args: string[];
@@ -70,7 +72,7 @@ function stripNestBinary(tokens: string[]): string[] {
   return tokens;
 }
 
-function buildNestDebugArgs(script: string, port: number): string[] | undefined {
+function buildNestDebugArgs(script: string, port: string): string[] | undefined {
   if (!/\bnest\b/.test(script)) {
     return undefined;
   }
@@ -125,6 +127,34 @@ function buildNextDebugArgs(script: string): string[] | undefined {
 export async function resolveDebugSpawnPlan(
   service: ServiceConfig,
   debugPort: number,
+): Promise<DebugSpawnPlan> {
+  return buildDebugSpawnPlan(service, String(debugPort));
+}
+
+/** Default debug command shown to the user, with the port as `${debugPort}`. */
+export async function describeDefaultDebugCommand(service: ServiceConfig): Promise<string> {
+  const plan = await buildDebugSpawnPlan(service, DEBUG_PORT_PLACEHOLDER);
+  return formatCommandLine(plan.command, plan.args);
+}
+
+export function describeDefaultStartCommand(service: ServiceConfig): string {
+  return formatCommandLine(service.command, service.args ?? []);
+}
+
+export function formatCommandLine(command: string, args: string[]): string {
+  return [command, ...args].map(quoteShellToken).join(" ");
+}
+
+function quoteShellToken(token: string): string {
+  if (token && !/[\s"'\\]/.test(token)) {
+    return token;
+  }
+  return `"${token.replace(/(["\\])/g, "\\$1")}"`;
+}
+
+async function buildDebugSpawnPlan(
+  service: ServiceConfig,
+  debugPort: string,
 ): Promise<DebugSpawnPlan> {
   const scriptName = scriptNameFromService(service);
   const scripts = await readScripts(service.cwd);

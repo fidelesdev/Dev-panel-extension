@@ -1,0 +1,15 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "baseUrl": "../../..",
+    "paths": {
+      "@devpanel/ui": ["packages/ui/src/index.ts"],
+      "@devpanel/core/*": ["packages/core/src/*"]
+    }
+  },
+  "include": ["./**/*"]
+}

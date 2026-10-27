@@ -1,10 +1,13 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import * as vscode from "vscode";
+import { compactServiceOverride, parseServiceOverrides } from "./serviceOverrides";
+import type { ServiceOverride } from "./types";
 
 export type PanelConfig = {
   hiddenCwds: string[];
   extraCwds: string[];
+  /** Per-service customizations keyed by normalized cwd. */
+  services: Record<string, ServiceOverride>;
 };
 
 const CONFIG_DIR = ".devpanel";
@@ -19,16 +22,25 @@ function normalizeCwd(cwd: string): string {
   return path.resolve(cwd);
 }
 
-function getConfigPath(dirName = CONFIG_DIR): string | undefined {
-  const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  if (!root) {
-    return undefined;
-  }
-  return path.join(root, dirName, CONFIG_FILE);
+function getConfigPath(projectRoot: string, dirName = CONFIG_DIR): string {
+  return path.join(projectRoot, dirName, CONFIG_FILE);
 }
 
 export function emptyPanelConfig(): PanelConfig {
-  return { hiddenCwds: [], extraCwds: [] };
+  return { hiddenCwds: [], extraCwds: [], services: {} };
+}
+
+function normalizeServiceKeys(
+  services: Record<string, ServiceOverride>,
+): Record<string, ServiceOverride> {
+  const normalized: Record<string, ServiceOverride> = {};
+  for (const [cwd, override] of Object.entries(services)) {
+    const compacted = compactServiceOverride(override);
+    if (compacted) {
+      normalized[normalizeCwd(cwd)] = compacted;
+    }
+  }
+  return normalized;
 }
 
 async function readConfigAt(configPath: string): Promise<PanelConfig | undefined> {
@@ -49,6 +61,7 @@ async function readConfigAt(configPath: string): Promise<PanelConfig | undefined
     return {
       hiddenCwds: [...new Set(hiddenCwds)],
       extraCwds: [...new Set(extraCwds)],
+      services: normalizeServiceKeys(parseServiceOverrides(parsed.services)),
     };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
@@ -59,38 +72,23 @@ async function readConfigAt(configPath: string): Promise<PanelConfig | undefined
   }
 }
 
-export async function loadPanelConfig(): Promise<PanelConfig> {
-  const configPath = getConfigPath();
-  if (!configPath) {
-    return emptyPanelConfig();
-  }
-
-  const current = await readConfigAt(configPath);
+export async function loadPanelConfig(projectRoot: string): Promise<PanelConfig> {
+  const current = await readConfigAt(getConfigPath(projectRoot));
   if (current) {
     return current;
   }
-
-  const legacyPath = getConfigPath(LEGACY_CONFIG_DIR);
-  if (legacyPath) {
-    const legacy = await readConfigAt(legacyPath);
-    if (legacy) {
-      return legacy;
-    }
-  }
-
-  return emptyPanelConfig();
+  const legacy = await readConfigAt(getConfigPath(projectRoot, LEGACY_CONFIG_DIR));
+  return legacy ?? emptyPanelConfig();
 }
 
-export async function savePanelConfig(config: PanelConfig): Promise<void> {
-  const configPath = getConfigPath();
-  if (!configPath) {
-    throw new Error("No workspace folder open to save DevPanel config");
-  }
-
+export async function savePanelConfig(projectRoot: string, config: PanelConfig): Promise<void> {
+  const configPath = getConfigPath(projectRoot);
   await fs.mkdir(path.dirname(configPath), { recursive: true });
-  const payload: PanelConfig = {
+  const services = normalizeServiceKeys(config.services);
+  const payload = {
     hiddenCwds: [...new Set(config.hiddenCwds.map(normalizeCwd))],
     extraCwds: [...new Set(config.extraCwds.map(normalizeCwd))],
+    ...(Object.keys(services).length ? { services } : {}),
   };
   await fs.writeFile(configPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
 }

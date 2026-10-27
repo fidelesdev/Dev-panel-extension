@@ -74,8 +74,21 @@ export class ServiceTerminalManager {
     return session.scrollback;
   }
 
+  /** Current scrollback without creating or resizing the PTY; null when no shell is open. */
+  read(serviceId: string): string | null {
+    return this.sessions.get(serviceId)?.scrollback ?? null;
+  }
+
   write(serviceId: string, data: string): void {
     this.sessions.get(serviceId)?.process.write(data);
+  }
+
+  /** Runs a command line in the service shell, creating the PTY if needed. */
+  runCommand(serviceId: string, commandLine: string): void {
+    if (!this.sessions.has(serviceId)) {
+      this.attach(serviceId, 120, 30);
+    }
+    this.write(serviceId, `${commandLine}\r`);
   }
 
   resize(serviceId: string, cols: number, rows: number): void {

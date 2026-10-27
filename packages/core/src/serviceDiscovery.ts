@@ -1,8 +1,21 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import * as vscode from "vscode";
 import { parseEnvFile, readEnvFile } from "./envFile";
 import type { ServiceConfig, ServiceKind } from "./types";
+
+export type ProjectRoots = {
+  roots: string[];
+  /** Multi-root workspace: each root is a service candidate, children are not scanned. */
+  multiRoot: boolean;
+};
+
+/** Mirrors `vscode.workspace.asRelativePath(path, false)` so service ids stay stable. */
+function relativeSeed(roots: ProjectRoots, absolute: string): string {
+  const owner = roots.roots
+    .map((root) => path.resolve(root))
+    .find((root) => absolute !== root && absolute.startsWith(`${root}${path.sep}`));
+  return owner ? path.relative(owner, absolute) : absolute;
+}
 
 const SCRIPT_PREFERENCE = ["dev", "start:dev", "develop", "start"] as const;
 const ENV_CANDIDATES = [".env.local", ".env.development", ".env"] as const;
@@ -223,32 +236,29 @@ async function buildServiceFromDirectory(
 
 /** Public helper to build a service from an arbitrary folder (manual add). */
 export async function createServiceFromDirectory(
+  roots: ProjectRoots,
   dirPath: string,
   debugPort: number,
   source: "discovered" | "manual" = "manual",
 ): Promise<ServiceConfig | undefined> {
   const absolute = path.resolve(dirPath);
-  const relativeSeed = vscode.workspace.asRelativePath(absolute, false);
-  const service = await buildServiceFromDirectory(absolute, debugPort, relativeSeed);
+  const service = await buildServiceFromDirectory(absolute, debugPort, relativeSeed(roots, absolute));
   if (!service) {
     return undefined;
   }
   return { ...service, source, cwd: absolute };
 }
 
-async function listCandidateDirectories(): Promise<string[]> {
-  const folders = vscode.workspace.workspaceFolders ?? [];
-  if (folders.length === 0) {
+async function listCandidateDirectories(roots: ProjectRoots): Promise<string[]> {
+  if (roots.roots.length === 0) {
     return [];
   }
 
-  const openedAsCodeWorkspace = Boolean(vscode.workspace.workspaceFile);
-
-  if (openedAsCodeWorkspace) {
-    return folders.map((folder) => folder.uri.fsPath);
+  if (roots.multiRoot) {
+    return [...roots.roots];
   }
 
-  const root = folders[0].uri.fsPath;
+  const root = roots.roots[0];
   const candidates = [root];
   const entries = await fs.readdir(root, { withFileTypes: true });
   for (const entry of entries) {
@@ -264,7 +274,7 @@ async function listCandidateDirectories(): Promise<string[]> {
   return candidates;
 }
 
-function ensureUniqueIds(services: ServiceConfig[]): ServiceConfig[] {
+export function ensureUniqueIds(services: ServiceConfig[]): ServiceConfig[] {
   const seen = new Map<string, number>();
   return services.map((service) => {
     const count = seen.get(service.id) ?? 0;
@@ -279,8 +289,8 @@ function ensureUniqueIds(services: ServiceConfig[]): ServiceConfig[] {
   });
 }
 
-export async function discoverServices(): Promise<ServiceConfig[]> {
-  const candidates = await listCandidateDirectories();
+export async function discoverServices(roots: ProjectRoots): Promise<ServiceConfig[]> {
+  const candidates = await listCandidateDirectories(roots);
   const discovered: ServiceConfig[] = [];
   let port = DEFAULT_DEBUG_PORT;
 
@@ -288,8 +298,7 @@ export async function discoverServices(): Promise<ServiceConfig[]> {
     if (!(await isDirectory(dirPath))) {
       continue;
     }
-    const relativeSeed = vscode.workspace.asRelativePath(dirPath, false);
-    const service = await buildServiceFromDirectory(dirPath, port, relativeSeed);
+    const service = await buildServiceFromDirectory(dirPath, port, relativeSeed(roots, dirPath));
     if (!service) {
       continue;
     }
@@ -319,13 +328,4 @@ export function resolveServiceCwd(service: ServiceConfig): string {
 
 export function resolveEnvFilePath(serviceCwd: string, envFile: string): string {
   return path.isAbsolute(envFile) ? envFile : path.join(serviceCwd, envFile);
-}
-
-export function getWorkspaceFolderForService(
-  service: ServiceConfig,
-): vscode.WorkspaceFolder | undefined {
-  return (
-    vscode.workspace.getWorkspaceFolder(vscode.Uri.file(service.cwd)) ??
-    vscode.workspace.workspaceFolders?.[0]
-  );
 }

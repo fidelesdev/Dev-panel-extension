@@ -6,3 +6,6 @@ media/vendor/
 *.log
 .devpanel/
 .cursor-dev-panel/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/

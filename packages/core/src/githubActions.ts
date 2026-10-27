@@ -3,32 +3,11 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { promisify } from "node:util";
 
+import type { GithubActionsSnapshot, GithubJob } from "./types";
+
+export type { GithubActionsSnapshot, GithubJob } from "./types";
+
 const execFileAsync = promisify(execFile);
-
-export type GithubJob = {
-  id: number;
-  name: string;
-  status: string;
-  conclusion: string | null;
-};
-
-export type GithubActionsSnapshot = {
-  available: boolean;
-  loading?: boolean;
-  error?: string;
-  repo?: string;
-  branch?: string;
-  run?: {
-    id: number;
-    name: string;
-    status: string;
-    conclusion: string | null;
-    url: string;
-    event: string;
-    updatedAt: string;
-  };
-  jobs: GithubJob[];
-};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

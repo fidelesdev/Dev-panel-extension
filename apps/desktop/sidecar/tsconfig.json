@@ -1,0 +1,13 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "baseUrl": "../../..",
+    "paths": {
+      "@devpanel/core": ["packages/core/src/index.ts"]
+    }
+  },
+  "include": ["./**/*"]
+}

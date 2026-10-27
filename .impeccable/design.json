@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-27T04:15:00Z",
+  "title": "Design System: DevPanel",
+  "extensions": {
+    "colorMeta": {
+      "ink-ground": { "role": "neutral", "displayName": "Blue-Ink Graphite", "canonical": "#16191f" },
+      "paper": { "role": "primary", "displayName": "Paper", "canonical": "#ede9e1" },
+      "state-running": { "role": "tertiary", "displayName": "Running Green", "canonical": "#2fb173" },
+      "state-debugging": { "role": "tertiary", "displayName": "Signal Yellow", "canonical": "#f2c230" },
+      "state-crashed": { "role": "tertiary", "displayName": "Vermilion", "canonical": "#f0644a" },
+      "project-cobalt": { "role": "secondary", "displayName": "Cobalt Field", "canonical": "#2f55d4" },
+      "project-ochre": { "role": "secondary", "displayName": "Ochre Field", "canonical": "#c7853a" },
+      "project-lilac": { "role": "secondary", "displayName": "Lilac Field", "canonical": "#8e7cc3" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Project name in the header." },
+      "title": { "displayName": "Title", "purpose": "Selected service name and dialog titles." },
+      "data": { "displayName": "Data", "purpose": "Ports, CPU, RAM, paths, commands, logs and timestamps." }
+    },
+    "shadows": [
+      { "name": "float", "value": "0 12px 32px rgb(0 0 0 / 0.45)", "purpose": "Menus, dialogs and notices that float over content." }
+    ],
+    "motion": [
+      { "name": "state-settle", "value": "180ms ease-out on background-color and border-color", "purpose": "A state mark changing colour." },
+      { "name": "control-hover", "value": "120ms ease-out on colour properties", "purpose": "Button hover feedback." },
+      { "name": "pending-pulse", "value": "900ms ease-in-out alternate opacity", "purpose": "A service waiting for start/stop to finish; disabled under reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "single-column", "value": "main column < 60rem" },
+      { "name": "list-metrics", "value": "list pane < 32rem hides CPU and RAM" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The next sensible action; one per context.",
+      "html": "<button class=\"ds-btn-primary\">Iniciar</button>",
+      "css": ".ds-btn-primary { height: 2rem; padding: 0 0.75rem; border: 1px solid #ede9e1; border-radius: 2px; background: #ede9e1; color: #16191f; font: 600 0.95rem system-ui, sans-serif; cursor: pointer; transition: background-color 120ms ease-out; } .ds-btn-primary:hover { background: #ffffff; } .ds-btn-primary:focus-visible { outline: 2px solid #7b98f5; outline-offset: 1px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Every other action.",
+      "html": "<button class=\"ds-btn\">Reiniciar</button>",
+      "css": ".ds-btn { height: 2rem; padding: 0 0.75rem; border: 1px solid #2c323e; border-radius: 2px; background: #232833; color: #ede9e1; font: 600 0.95rem system-ui, sans-serif; cursor: pointer; transition: background-color 120ms ease-out; } .ds-btn:hover { background: #2c323e; } .ds-btn:focus-visible { outline: 2px solid #7b98f5; outline-offset: 1px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive confirmation only.",
+      "html": "<button class=\"ds-btn-danger\">Remover projeto</button>",
+      "css": ".ds-btn-danger { height: 2rem; padding: 0 0.75rem; border: 1px solid #f0644a; border-radius: 2px; background: transparent; color: #f0644a; font: 600 0.95rem system-ui, sans-serif; cursor: pointer; } .ds-btn-danger:hover { background: rgb(240 100 74 / 0.14); } .ds-btn-danger:focus-visible { outline: 2px solid #7b98f5; outline-offset: 1px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Service search with the / shortcut hint.",
+      "html": "<label class=\"ds-search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"><circle cx=\"7\" cy=\"7\" r=\"4.25\"/><path d=\"M10.25 10.25 13.5 13.5\"/></svg><input placeholder=\"Buscar serviço…\" /><kbd>/</kbd></label>",
+      "css": ".ds-search { display: flex; align-items: center; gap: 0.5rem; height: 2rem; padding: 0 0.5rem; border: 1px solid #363d4a; border-radius: 2px; background: #1f242d; color: #a7a59f; } .ds-search:focus-within { outline: 2px solid #7b98f5; outline-offset: 1px; } .ds-search input { flex: 1; border: 0; outline: none; background: transparent; color: #ede9e1; font: 13px system-ui, sans-serif; } .ds-search kbd { padding: 0 0.3rem; border: 1px solid #2c323e; border-radius: 2px; font: 0.8rem monospace; }"
+    },
+    {
+      "name": "State Filter",
+      "kind": "chip",
+      "refersTo": "segment-selected",
+      "description": "Segmented radio group with live counts.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button aria-checked=\"true\">Todos <span>14</span></button><button aria-checked=\"false\">Ativos <span>3</span></button><button aria-checked=\"false\">Com erro <span>1</span></button></div>",
+      "css": ".ds-seg { display: inline-flex; border: 1px solid #2c323e; border-radius: 2px; } .ds-seg button { height: 1.9rem; padding: 0 0.6rem; border: 0; background: transparent; color: #a7a59f; font: 13px system-ui, sans-serif; cursor: pointer; } .ds-seg button + button { border-left: 1px solid #2c323e; } .ds-seg button:hover { background: #1f242d; color: #ede9e1; } .ds-seg button[aria-checked=true] { background: #ede9e1; color: #16191f; font-weight: 600; } .ds-seg span { font: 0.85rem monospace; }"
+    },
+    {
+      "name": "Project Map",
+      "kind": "custom",
+      "description": "Signature: one square per service, coloured by state, grouped in fives.",
+      "html": "<div class=\"ds-map\"><i data-s=\"run\"></i><i></i><i data-s=\"run\"></i><i data-s=\"crash\"></i><i></i><i data-s=\"debug\"></i><i></i><i data-s=\"run\"></i></div>",
+      "css": ".ds-map { display: flex; gap: 0.25rem; } .ds-map i { width: 1.25rem; height: 1.25rem; border: 2px solid #5a6170; } .ds-map i:nth-child(5n) { margin-right: 0.5rem; } .ds-map i[data-s=run] { background: #2fb173; border-color: #2fb173; } .ds-map i[data-s=debug] { border-color: #f2c230; background: linear-gradient(135deg, #f2c230 50%, transparent 50%); } .ds-map i[data-s=crash] { border-color: #f0644a; background: linear-gradient(45deg, transparent 38%, #f0644a 38% 62%, transparent 62%); }"
+    },
+    {
+      "name": "Project Rail Item",
+      "kind": "nav",
+      "description": "Client project with colour field and active/total count.",
+      "html": "<button class=\"ds-rail\" aria-current=\"page\"><span class=\"ds-rail-block\"></span><span><b>healthdev</b><small>projects/healthdev</small></span><code><b>3</b>/38</code></button>",
+      "css": ".ds-rail { display: grid; grid-template-columns: 1.75rem 1fr auto; gap: 0.625rem; align-items: center; width: 15rem; padding: 0.4rem 0.5rem; border: 0; border-radius: 2px; background: #272d39; color: #ede9e1; text-align: left; font: 13px system-ui, sans-serif; } .ds-rail:hover { background: #1f242d; } .ds-rail-block { width: 1.75rem; height: 1.75rem; background: #2f55d4; } .ds-rail small { display: block; color: #a7a59f; } .ds-rail code { font: 0.85rem monospace; color: #a7a59f; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Concreto",
+    "overview": "Brazilian concrete art and the identity programs of the 1960s and 70s treated form as information: flat colour fields, a strict module, geometry that means something. DevPanel borrows that discipline for a working tool. Every service is a module, every state is a geometric mark, and a whole project reads as one composition before any detail is opened.",
+    "keyCharacteristics": [
+      "Blue-ink graphite ground with paper text; dark because the panel lives beside a dark editor all day.",
+      "Geometric state marks shared by map, list and detail.",
+      "Flat colour fields reserved for project identity.",
+      "1px seams instead of shadows inside the work area; 2px corners everywhere.",
+      "Monospaced, tabular figures only for data: ports, CPU, RAM, timestamps, paths, commands."
+    ],
+    "rules": [
+      { "name": "The Two Jobs Rule", "body": "Saturated colour only identifies a project or a state. A hue that does neither is decoration and gets removed.", "section": "colors" },
+      { "name": "The Shape-First Rule", "body": "Every state reads from its mark's shape as well as its colour (filled, half, struck, hollow), so it survives colour blindness and the editor's own palette.", "section": "colors" },
+      { "name": "The Machine Voice Rule", "body": "Monospace marks data, never decoration: if the text was not produced by a process or meant to be copied verbatim, it is set in the sans.", "section": "typography" },
+      { "name": "The Seam Rule", "body": "Panels are divided by a 1px seam, never by a shadow. A shadow means the layer floats over content.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do show state with the four marks (filled, half, struck, hollow) everywhere a service appears.",
+      "Do give the primary paper treatment to exactly one action per context: the next sensible one.",
+      "Do keep data (ports, figures, paths, commands, logs) in the mono face with tabular figures.",
+      "Do divide panels with 1px seams and keep shadows for floating layers.",
+      "Do let the extension inherit the editor theme through the --dp-* tokens instead of hard-coding colours."
+    ],
+    "donts": [
+      "Don't use project hues for state, or state colours for anything but state.",
+      "Don't add coloured side stripes above 1px to rows, cards or notices.",
+      "Don't use Unicode glyphs or emoji as icons; icons are 16px stroke SVGs (1.5px).",
+      "Don't set labels in uppercase with tracking; labels are sentence case.",
+      "Don't round marks or project blocks; the square is the module."
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+/* Concreto: the desktop app's own world. Blue-ink graphite ground, paper text,
+   flat colour fields for project identity, geometric state marks. */
+:root {
+  color-scheme: dark;
+  --dp-font: system-ui, "Segoe UI", Ubuntu, "Noto Sans", sans-serif;
+  --dp-mono: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", monospace;
+  --dp-font-size: 13px;
+  --dp-mono-size: 13px;
+
+  --dp-bg: #16191f;
+  --dp-surface: #1b1f27;
+  --dp-raised: #1f242d;
+  --dp-sunken: #111419;
+  --dp-hover: #1f242d;
+  --dp-selected: #272d39;
+  --dp-seam: #2c323e;
+  --dp-text: #ede9e1;
+  --dp-text-muted: #a7a59f;
+  --dp-text-faint: #8c8a84;
+  --dp-input: #1f242d;
+  --dp-input-text: #ede9e1;
+  --dp-input-border: #363d4a;
+  --dp-button: #232833;
+  --dp-button-text: #ede9e1;
+  --dp-button-hover: #2c323e;
+  --dp-accent: #ede9e1;
+  --dp-accent-text: #16191f;
+  --dp-accent-hover: #ffffff;
+  --dp-focus: #7b98f5;
+  --dp-link: #93abf7;
+  --dp-selection: rgb(47 85 212 / 0.5);
+  --dp-scroll: #353c49;
+  --dp-scroll-hover: #4a5262;
+  --dp-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+
+  --dp-ok: #2fb173;
+  --dp-debug: #f2c230;
+  --dp-danger: #f0644a;
+  --dp-mark-idle: #5a6170;
+
+  --dp-hue-1: #2f55d4;
+  --dp-hue-2: #c7853a;
+  --dp-hue-3: #8e7cc3;
+  --dp-hue-4: #ede9e1;
+
+  --dp-c-blue: #6d8ff5;
+  --dp-c-green: #3cc184;
+  --dp-c-yellow: #f2c230;
+  --dp-c-orange: #e8954a;
+  --dp-c-red: #f0644a;
+  --dp-c-purple: #a996dc;
+  --dp-on-color: #16191f;
+}

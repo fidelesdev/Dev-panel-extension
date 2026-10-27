@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
-import type { ServiceConfig, ServiceRuntimeState } from "./types";
-import type { ProcessManager } from "./processManager";
+import type { ProcessManager, ServiceConfig, ServiceRuntimeState } from "@devpanel/core";
 
 export class ServiceTreeItem extends vscode.TreeItem {
   constructor(
