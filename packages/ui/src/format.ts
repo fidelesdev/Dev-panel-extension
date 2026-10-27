@@ -1,24 +1,41 @@
 import type { ServiceSnapshot } from "@devpanel/core/protocol";
 import type { ResourceUsage, ServiceRuntimeState } from "@devpanel/core/types";
+import { currentLocale, t, type Locale } from "./i18n";
 
 /** What the panel shows: `stopped` from the backend splits by how the last run ended. */
 export type DisplayStatus = "running" | "debugging" | "stopped" | "crashed" | "exited";
 
-export const STATUS_LABELS: Record<DisplayStatus, string> = {
-  running: "Rodando",
-  debugging: "Em debug",
-  stopped: "Parado",
-  crashed: "Caiu",
-  exited: "Encerrado",
-};
+export function statusLabel(status: DisplayStatus): string {
+  return t(`status.${status}` as const);
+}
 
-const LOCALE = "pt-BR";
 const NBSP = "\u00a0";
 const MEBIBYTE = 1024 * 1024;
-const hourMinute = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit" });
-const clock = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const oneDecimal = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const whole = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+
+type Formatters = {
+  hourMinute: Intl.DateTimeFormat;
+  clock: Intl.DateTimeFormat;
+  oneDecimal: Intl.NumberFormat;
+  whole: Intl.NumberFormat;
+};
+
+/** Built once per locale: every log line formats a timestamp. */
+const formatterCache = new Map<Locale, Formatters>();
+
+function formatters(): Formatters {
+  const locale = currentLocale();
+  let cached = formatterCache.get(locale);
+  if (!cached) {
+    cached = {
+      hourMinute: new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }),
+      clock: new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
+      oneDecimal: new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      whole: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
+    };
+    formatterCache.set(locale, cached);
+  }
+  return cached;
+}
 
 export function displayStatus(state: ServiceRuntimeState): DisplayStatus {
   if (state.status !== "stopped") return state.status;
@@ -36,22 +53,24 @@ export function exitSummary(state: ServiceRuntimeState): string | null {
   const exit = state.lastExit;
   if (state.status !== "stopped" || !exit || exit.requested) return null;
   const reason = exit.signal
-    ? `sinal ${exit.signal}`
+    ? t("exit.signal", { signal: exit.signal })
     : exit.code === null
-      ? "falha ao iniciar"
-      : `código ${exit.code}`;
-  return `${reason} às ${hourMinute.format(exit.at)}`;
+      ? t("exit.failedToStart")
+      : t("exit.code", { code: exit.code });
+  return t("exit.at", { reason, time: formatters().hourMinute.format(exit.at) });
 }
 
 export function formatClock(timestamp: number): string {
-  return clock.format(timestamp);
+  return formatters().clock.format(timestamp);
 }
 
 export function formatCpu(cpuPercent: number): string {
+  const { oneDecimal, whole } = formatters();
   return `${(cpuPercent < 10 ? oneDecimal : whole).format(cpuPercent)}%`;
 }
 
 export function formatMemory(memoryBytes: number): string {
+  const { oneDecimal, whole } = formatters();
   const megabytes = memoryBytes / MEBIBYTE;
   return megabytes < 1024
     ? `${whole.format(megabytes)}${NBSP}MB`
@@ -89,8 +108,4 @@ export function relativePath(path: string, root: string | null): string {
 /** Last two path segments, enough to tell projects apart in the rail. */
 export function shortPath(path: string): string {
   return path.split(/[\\/]+/).filter(Boolean).slice(-2).join("/");
-}
-
-export function plural(count: number, singular: string, pluralForm: string): string {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
 }

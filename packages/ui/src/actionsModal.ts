@@ -8,31 +8,25 @@ import {
 } from "@devpanel/core/types";
 import { closeOnBackdrop, showDialog } from "./dialogs";
 import { byId, query } from "./dom";
+import { t, type MessageKey } from "./i18n";
 
-const COLOR_LABELS: Record<ActionColor, string> = {
-  primary: "Destaque",
-  secondary: "Neutro",
-  blue: "Azul",
-  green: "Verde",
-  yellow: "Amarelo",
-  orange: "Laranja",
-  red: "Vermelho",
-  purple: "Roxo",
+function colorLabel(color: ActionColor): string {
+  return t(`color.${color}` as const);
+}
+
+const BUILTIN_LABELS: Record<BuiltinActionId, MessageKey> = {
+  start: "action.start",
+  debug: "action.debug",
+  restart: "action.restart",
+  stop: "action.stop",
+  clear: "actions.label.clear",
+  editEnv: "actions.label.editEnv",
 };
 
-export const BUILTIN_LABELS: Record<BuiltinActionId, string> = {
-  start: "Iniciar",
-  debug: "Debug",
-  restart: "Reiniciar",
-  stop: "Parar",
-  clear: "Limpar logs",
-  editEnv: "Editar .env",
-};
-
-const BUILTIN_HINTS: Partial<Record<BuiltinActionId, string>> = {
-  restart: "Para e inicia de novo com os comandos acima",
-  stop: "Encerra o processo e seus filhos",
-  editEnv: "Abre o arquivo .env do serviço",
+const BUILTIN_HINTS: Partial<Record<BuiltinActionId, MessageKey>> = {
+  restart: "actions.hint.restart",
+  stop: "actions.hint.stop",
+  editEnv: "actions.hint.editEnv",
 };
 
 /** "Limpar logs" lives in the log toolbar, which has no colour to configure. */
@@ -132,10 +126,11 @@ export class ActionsModal {
     const select = document.createElement("select");
     select.className = "select";
     select.dataset.field = "color";
-    select.setAttribute("aria-label", `Cor de ${actionLabel}`);
-    const choices = builtin
-      ? [{ value: AUTOMATIC, label: "Automático" }, ...ACTION_COLORS.filter((colorId) => !NEUTRAL_COLORS.has(colorId)).map((colorId) => ({ value: colorId, label: COLOR_LABELS[colorId] }))]
-      : ACTION_COLORS.map((colorId) => ({ value: colorId, label: COLOR_LABELS[colorId] }));
+    select.setAttribute("aria-label", t("actions.colorLabel", { action: actionLabel }));
+    const colorChoices = (builtin ? ACTION_COLORS.filter((colorId) => !NEUTRAL_COLORS.has(colorId)) : ACTION_COLORS).map(
+      (colorId) => ({ value: colorId, label: colorLabel(colorId) }),
+    );
+    const choices = builtin ? [{ value: AUTOMATIC, label: t("color.automatic") }, ...colorChoices] : colorChoices;
     for (const choice of choices) {
       const option = document.createElement("option");
       option.value = choice.value;
@@ -159,7 +154,7 @@ export class ActionsModal {
     input.spellcheck = false;
     input.className = "input mono";
     input.autocomplete = "off";
-    input.setAttribute("aria-label", `Comando de ${actionLabel}`);
+    input.setAttribute("aria-label", t("actions.commandLabel", { action: actionLabel }));
     input.addEventListener("input", () => {
       input.dataset.invalid = "false";
     });
@@ -167,7 +162,7 @@ export class ActionsModal {
   }
 
   private createBuiltinRow(service: ServiceSnapshot, actionId: BuiltinActionId): HTMLDivElement {
-    const label = BUILTIN_LABELS[actionId];
+    const label = t(BUILTIN_LABELS[actionId]);
     const color = service.actions.colors[actionId];
     const row = document.createElement("div");
     row.className = "action-row";
@@ -190,15 +185,16 @@ export class ActionsModal {
       restoreButton = document.createElement("button");
       restoreButton.type = "button";
       restoreButton.className = "button";
-      restoreButton.textContent = "Restaurar";
-      restoreButton.setAttribute("aria-label", `Restaurar comando padrão de ${label}`);
+      restoreButton.textContent = t("action.restore");
+      restoreButton.setAttribute("aria-label", t("actions.restoreLabel", { action: label }));
       restoreButton.addEventListener("click", () => {
         input.value = commandConfig.fallback;
       });
     } else {
       const hint = document.createElement("div");
       hint.className = "action-hint";
-      hint.textContent = BUILTIN_HINTS[actionId] ?? "";
+      const hintKey = BUILTIN_HINTS[actionId];
+      hint.textContent = hintKey ? t(hintKey) : "";
       row.appendChild(hint);
     }
 
@@ -208,29 +204,29 @@ export class ActionsModal {
   }
 
   private createCustomRow(customAction: CustomAction): HTMLDivElement {
-    const actionLabel = customAction.label || "nova ação";
+    const actionLabel = customAction.label || t("actions.newAction");
     const row = document.createElement("div");
     row.className = "action-row custom-action-row";
     row.dataset.actionId = customAction.id;
-    const preview = this.createPreview(customAction.label || "Nova ação", customAction.color);
+    const preview = this.createPreview(actionLabel, customAction.color);
     row.appendChild(preview);
 
     const labelInput = document.createElement("input");
     labelInput.type = "text";
     labelInput.dataset.field = "label";
     labelInput.value = customAction.label;
-    labelInput.placeholder = "Nome da ação";
+    labelInput.placeholder = t("actions.namePlaceholder");
     labelInput.className = "input";
     labelInput.autocomplete = "off";
-    labelInput.setAttribute("aria-label", "Nome da ação");
+    labelInput.setAttribute("aria-label", t("actions.namePlaceholder"));
     labelInput.addEventListener("input", () => {
       labelInput.dataset.invalid = "false";
-      preview.textContent = labelInput.value || "Nova ação";
+      preview.textContent = labelInput.value || t("actions.newAction");
     });
     row.appendChild(labelInput);
 
     const commandInput = this.createCommandInput(customAction.command, actionLabel);
-    commandInput.placeholder = "Comando, ex.: npm run lint…";
+    commandInput.placeholder = t("actions.commandPlaceholder");
     row.appendChild(commandInput);
 
     row.appendChild(this.createColorSelect(customAction.color, preview, actionLabel, null));
@@ -238,8 +234,8 @@ export class ActionsModal {
     const removeButton = document.createElement("button");
     removeButton.type = "button";
     removeButton.className = "button";
-    removeButton.textContent = "Remover";
-    removeButton.setAttribute("aria-label", `Remover ação ${customAction.label}`);
+    removeButton.textContent = t("action.remove");
+    removeButton.setAttribute("aria-label", t("actions.removeLabel", { action: actionLabel }));
     removeButton.addEventListener("click", () => row.remove());
     row.appendChild(removeButton);
     return row;

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { icon } from "./icons";
 
 /** Opens a native modal dialog and gives focus back to the trigger when it closes. */
@@ -53,7 +54,7 @@ function buildDialog(className: string, titleId: string, title: string): HTMLDia
   const dialog = document.createElement("dialog");
   dialog.className = `dialog ${className}`;
   dialog.setAttribute("aria-labelledby", titleId);
-  dialog.innerHTML = `<form method="dialog" class="dialog-form">${dialogHeader(titleId, "", "Fechar")}<div class="dialog-content"></div><footer class="dialog-foot"></footer></form>`;
+  dialog.innerHTML = `<form method="dialog" class="dialog-form">${dialogHeader(titleId, "", t("action.close"))}<div class="dialog-content"></div><footer class="dialog-foot"></footer></form>`;
   const heading = dialog.querySelector<HTMLElement>(`#${titleId}`);
   if (heading) heading.textContent = title;
   dialog.querySelector("[data-dialog-close]")?.addEventListener("click", () => dialog.close());
@@ -68,7 +69,7 @@ function footerButtons(dialog: HTMLDialogElement, confirmLabel: string, danger: 
   const cancel = document.createElement("button");
   cancel.type = "button";
   cancel.className = "button";
-  cancel.textContent = "Cancelar";
+  cancel.textContent = t("action.cancel");
   cancel.addEventListener("click", () => dialog.close());
   const confirm = document.createElement("button");
   confirm.type = "submit";

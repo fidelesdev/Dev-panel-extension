@@ -104,7 +104,7 @@ export class DevPanelView {
   <link rel="stylesheet" href="${asset("webview.css")}" />
 </head>
 <body>
-  <div id="app" data-terminal-typography="${typography}"></div>
+  <div id="app" data-terminal-typography="${typography}" data-language="${escapeAttribute(vscode.env.language)}"></div>
   <script nonce="${nonce}" src="${asset("webview.js")}"></script>
 </body>
 </html>`;

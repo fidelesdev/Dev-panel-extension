@@ -1,6 +1,7 @@
 import type { McpClientId, McpClientInfo, McpInstallStatus, McpOverview } from "@devpanel/core/protocol";
 import { closeOnBackdrop, showDialog } from "./dialogs";
 import { byId, errorMessage, query } from "./dom";
+import { t, type MessageKey } from "./i18n";
 
 export type McpModalDeps = {
   overview: () => Promise<McpOverview>;
@@ -11,13 +12,11 @@ export type McpModalDeps = {
 
 type NoticeTone = "success" | "error" | "info";
 
-const STATUS_LABELS: Record<McpInstallStatus, string> = {
-  installed: "Instalado",
-  missing: "Não instalado",
-  outdated: "Desatualizado",
-};
+function statusLabel(status: McpInstallStatus): string {
+  return t(`mcp.status.${status}` as const);
+}
 
-const RELOAD_HINT = "Reinicie o agente (ou recarregue os servidores MCP dele) para aplicar.";
+type ClientAction = { label: MessageKey; ariaLabel: MessageKey; action: "install" | "uninstall" };
 
 export class McpModal {
   private readonly dialog = byId<HTMLDialogElement>("mcpDialog");
@@ -38,7 +37,7 @@ export class McpModal {
     this.list.textContent = "";
     this.command.textContent = "";
     this.copyButton.disabled = true;
-    this.showNotice("info", "Procurando agentes instalados…");
+    this.showNotice("info", t("mcp.searching"));
     showDialog(this.dialog, trigger);
     try {
       this.overview = await this.deps.overview();
@@ -61,8 +60,7 @@ export class McpModal {
     if (!clients.length) {
       const empty = document.createElement("li");
       empty.className = "mcp-empty";
-      empty.textContent =
-        "Nenhum agente suportado encontrado (Cursor, Claude Code, Claude Desktop). Use \"Copiar configuração JSON\" para outros.";
+      empty.textContent = t("mcp.none");
       this.list.appendChild(empty);
       return;
     }
@@ -89,30 +87,30 @@ export class McpModal {
 
     const badge = document.createElement("span");
     badge.className = "mcp-status";
-    badge.textContent = client.error ? "Erro" : STATUS_LABELS[client.status];
+    badge.textContent = client.error ? t("mcp.status.error") : statusLabel(client.status);
 
     const actions = document.createElement("div");
     actions.className = "mcp-client-actions";
     if (!client.error) {
-      if (client.status !== "installed") {
-        actions.appendChild(
-          this.actionButton(client, client.status === "outdated" ? "Atualizar" : "Instalar", "install"),
-        );
+      if (client.status === "outdated") {
+        actions.appendChild(this.actionButton(client, { label: "mcp.update", ariaLabel: "mcp.updateLabel", action: "install" }));
+      } else if (client.status === "missing") {
+        actions.appendChild(this.actionButton(client, { label: "mcp.install", ariaLabel: "mcp.installLabel", action: "install" }));
       }
       if (client.status !== "missing") {
-        actions.appendChild(this.actionButton(client, "Remover", "uninstall"));
+        actions.appendChild(this.actionButton(client, { label: "action.remove", ariaLabel: "mcp.removeLabel", action: "uninstall" }));
       }
     }
     row.append(info, badge, actions);
     return row;
   }
 
-  private actionButton(client: McpClientInfo, label: string, action: "install" | "uninstall"): HTMLButtonElement {
+  private actionButton(client: McpClientInfo, { label, ariaLabel, action }: ClientAction): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
     button.className = action === "uninstall" ? "button small" : "button small primary";
-    button.textContent = label;
-    button.setAttribute("aria-label", `${label} servidor MCP no ${client.label}`);
+    button.textContent = t(label);
+    button.setAttribute("aria-label", t(ariaLabel, { client: client.label }));
     button.addEventListener("click", () => void this.apply(client, action, button));
     return button;
   }
@@ -120,12 +118,12 @@ export class McpModal {
   private async apply(client: McpClientInfo, action: "install" | "uninstall", button: HTMLButtonElement): Promise<void> {
     const row = button.closest("li");
     row?.querySelectorAll("button").forEach((rowButton) => (rowButton.disabled = true));
-    button.textContent = action === "install" ? "Instalando…" : "Removendo…";
+    button.textContent = t(action === "install" ? "mcp.installing" : "mcp.removing");
     try {
       const updated = await this.deps[action](client.id);
       this.replaceClient(updated);
-      const done = action === "install" ? "instalado" : "removido";
-      this.showNotice("success", `${client.label}: servidor MCP ${done}. ${RELOAD_HINT}`);
+      const message = action === "install" ? "mcp.installed" : "mcp.removed";
+      this.showNotice("success", t(message, { client: client.label, hint: t("mcp.reloadHint") }));
     } catch (error) {
       this.showNotice("error", `${client.label}: ${errorMessage(error)}`);
       this.renderClients();
@@ -147,7 +145,7 @@ export class McpModal {
     const config = { mcpServers: { [serverName]: { command, args } } };
     try {
       await this.deps.copy(JSON.stringify(config, null, 2));
-      this.showNotice("success", "Configuração copiada. Cole no arquivo de MCP do seu agente.");
+      this.showNotice("success", t("mcp.copied"));
     } catch (error) {
       this.showNotice("error", errorMessage(error));
     }

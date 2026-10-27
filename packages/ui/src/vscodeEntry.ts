@@ -18,6 +18,7 @@ const root = byId<HTMLDivElement>("app");
 void mountDevPanel(root, {
   transport: rpc,
   terminalTypography: parseTerminalTypography(root.dataset.terminalTypography),
+  languages: root.dataset.language ? [root.dataset.language] : undefined,
   host: {
     pickFolder: () => rpc.request("host.pickFolder", {}),
     openUrl: (url) => rpc.request("host.openUrl", { url }),

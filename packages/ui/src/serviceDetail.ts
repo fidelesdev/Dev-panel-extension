@@ -2,17 +2,18 @@ import type { Capabilities, ServiceSnapshot } from "@devpanel/core/protocol";
 import type { ActionColor, DebugBrowser, NextDebugTarget } from "@devpanel/core/types";
 import { byId } from "./dom";
 import {
-  STATUS_LABELS,
   displayStatus,
   exitSummary,
   formatUsage,
   isActive,
   relativePath,
   serviceUrl,
+  statusLabel,
 } from "./format";
 import type { GithubStatus } from "./githubPanel";
+import { t } from "./i18n";
 import { icon } from "./icons";
-import { PENDING_LABELS, type PendingAction } from "./serviceList";
+import { pendingLabel, type PendingAction } from "./serviceList";
 
 export type DetailTab = "logs" | "terminal" | "github";
 
@@ -23,12 +24,6 @@ export type DetailCommand =
   | { kind: "custom"; actionId: string }
   | { kind: "openUrl"; url: string }
   | { kind: "tab"; tab: DetailTab };
-
-const NEXT_TARGET_LABELS: Record<NextDebugTarget, string> = {
-  server: "Debug do servidor",
-  client: "Debug do navegador",
-  full: "Debug completo",
-};
 
 const TABS: DetailTab[] = ["logs", "terminal", "github"];
 
@@ -117,19 +112,19 @@ export class ServiceDetail {
     const active = isActive(service.state);
     this.mark.dataset.status = status;
     this.name.textContent = service.name;
-    this.name.title = service.detectedName !== service.name ? `Nome detectado: ${service.detectedName}` : "";
+    this.name.title = service.detectedName !== service.name ? t("detail.detectedName", { name: service.detectedName }) : "";
     const exit = exitSummary(service.state);
     this.status.dataset.status = status;
-    this.status.textContent = exit ? `${STATUS_LABELS[status]} · ${exit}` : STATUS_LABELS[status];
+    this.status.textContent = exit ? `${statusLabel(status)} · ${exit}` : statusLabel(status);
 
     this.meta.textContent = [relativePath(service.cwd, this.projectRoot()), service.commandLabel].join(" · ");
     this.meta.title = service.cwd;
     this.renderRuntime(service);
 
     const colors = service.actions.colors;
-    this.primary.textContent = pending ? PENDING_LABELS[pending] : active ? "Parar" : "Iniciar";
+    this.primary.textContent = pending ? pendingLabel(pending) : t(active ? "action.stop" : "action.start");
     this.primary.dataset.color = chromatic(active ? colors.stop : colors.start);
-    this.secondary.textContent = active ? "Reiniciar" : "Debug";
+    this.secondary.textContent = t(active ? "action.restart" : "action.debug");
     this.secondary.dataset.color = chromatic(active ? colors.restart : colors.debug);
     this.primary.disabled = Boolean(pending);
     this.secondary.disabled = Boolean(pending);
@@ -140,7 +135,7 @@ export class ServiceDetail {
     this.devtools.textContent = debugPort ? `DevTools :${debugPort}` : "DevTools";
 
     this.env.hidden = !service.envFile;
-    this.env.textContent = `Editar ${service.envFile ?? ".env"}`;
+    this.env.textContent = t("action.editEnv", { file: service.envFile ?? ".env" });
     this.env.dataset.color = chromatic(colors.editEnv);
 
     this.custom.textContent = "";
@@ -151,7 +146,7 @@ export class ServiceDetail {
       button.dataset.actionId = action.id;
       button.dataset.color = action.color;
       button.textContent = action.label;
-      button.title = `Roda no terminal: ${action.command}`;
+      button.title = t("detail.runsInTerminal", { command: action.command });
       this.custom.appendChild(button);
     }
   }
@@ -222,12 +217,14 @@ export class ServiceDetail {
       label.textContent = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
       link.innerHTML = icon("external");
       link.appendChild(label);
-      link.setAttribute("aria-label", `Abrir ${url} no navegador`);
+      link.setAttribute("aria-label", t("detail.openUrl", { url }));
       parts.push(link);
     }
-    if (service.state.status === "debugging" && service.state.debugPort) parts.push(`Inspector na porta ${service.state.debugPort}`);
+    if (service.state.status === "debugging" && service.state.debugPort) {
+      parts.push(t("detail.inspector", { port: service.state.debugPort }));
+    }
     if (isActive(service.state) && service.usage) parts.push(formatUsage(service.usage));
-    if (isActive(service.state) && service.state.pid) parts.push(`PID ${service.state.pid}`);
+    if (isActive(service.state) && service.state.pid) parts.push(t("detail.pid", { pid: service.state.pid }));
     this.runtime.hidden = !parts.length;
     parts.forEach((part, index) => {
       if (index) this.runtime.append(" · ");
@@ -242,7 +239,7 @@ export class ServiceDetail {
     for (const target of targets) {
       const option = document.createElement("option");
       option.value = target;
-      option.textContent = NEXT_TARGET_LABELS[target];
+      option.textContent = t(`debugTarget.${target}` as const);
       this.debugTarget.appendChild(option);
     }
     if (targets.some((target) => target === previous)) this.debugTarget.value = previous;

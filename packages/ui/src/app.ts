@@ -14,16 +14,17 @@ import { ActionsModal, type SaveActionsPayload } from "./actionsModal";
 import { confirmDialog, promptDialog } from "./dialogs";
 import { byId, errorMessage, query } from "./dom";
 import { EnvModal } from "./envModal";
-import { displayStatus, isActive, plural } from "./format";
+import { displayStatus, isActive } from "./format";
 import { GithubPanel } from "./githubPanel";
+import { resolveLocale, setLocale, t, tn } from "./i18n";
 import { LogView, MAX_LOG_LINES } from "./logView";
-import { APP_MARKUP } from "./markup";
+import { appMarkup } from "./markup";
 import { McpModal } from "./mcpModal";
 import { PopoverMenu, type MenuItem } from "./menu";
 import { ProjectRail, projectHue } from "./projectRail";
 import { ServiceDetail, type DetailCommand, type DetailTab } from "./serviceDetail";
 import {
-  FILTER_LABELS,
+  filterLabel,
   ProjectMap,
   ServiceList,
   StatusFilterBar,
@@ -40,15 +41,18 @@ export type MountOptions = {
   transport: Transport;
   host: HostBridge;
   terminalTypography: TerminalTypography;
+  /** Preferred languages, most preferred first (editor display language or system languages). */
+  languages?: readonly string[];
 };
 
 const GITHUB_POLL_MS = 20_000;
 
 export async function mountDevPanel(root: HTMLElement, options: MountOptions): Promise<void> {
+  setLocale(resolveLocale(options.languages ?? navigator.languages));
   const rootStyle = document.documentElement.style;
   rootStyle.setProperty("--devpanel-terminal-font-family", options.terminalTypography.fontFamily);
   rootStyle.setProperty("--devpanel-terminal-font-size", `${options.terminalTypography.fontSize}px`);
-  root.innerHTML = APP_MARKUP;
+  root.innerHTML = appMarkup();
   await new DevPanelApp(options).start();
 }
 
@@ -118,8 +122,8 @@ class DevPanelApp {
     this.logView = new LogView({
       copy: (text) =>
         void host.clipboardWrite(text).then(
-          () => this.toasts.show("success", "Logs copiados."),
-          (error: unknown) => this.showError("Copiar logs", error),
+          () => this.toasts.show("success", t("toast.logsCopied")),
+          (error: unknown) => this.showError(t("error.copyLogs"), error),
         ),
       clear: () => this.withSelected((service) => this.fire("service.clearLogs", this.ref(service.id))),
     });
@@ -240,7 +244,7 @@ class DevPanelApp {
       const snapshot = await this.request("project.snapshot", { projectId });
       if (projectId === this.activeProjectId) this.renderSnapshot(snapshot);
     } catch (error) {
-      if (projectId === this.activeProjectId) this.showError("Carregar projeto", error);
+      if (projectId === this.activeProjectId) this.showError(t("error.loadProject"), error);
     }
   }
 
@@ -252,7 +256,7 @@ class DevPanelApp {
       this.setProjects(await this.request("projects.list", {}));
       await this.switchProject(project.id);
     } catch (error) {
-      this.showError("Adicionar projeto", error);
+      this.showError(t("error.addProject"), error);
     }
   }
 
@@ -260,9 +264,9 @@ class DevPanelApp {
     const project = this.activeProject();
     if (!project) return;
     const confirmed = await confirmDialog({
-      title: `Remover ${project.name} do painel?`,
-      message: "Os serviços dele que estiverem rodando serão parados. Nenhum arquivo do projeto é apagado.",
-      confirmLabel: "Remover projeto",
+      title: t("project.removeTitle", { name: project.name }),
+      message: t("project.removeMessage"),
+      confirmLabel: t("project.removeConfirm"),
       danger: true,
     });
     if (!confirmed) return;
@@ -271,9 +275,9 @@ class DevPanelApp {
       this.activeProjectId = null;
       this.setProjects(await this.request("projects.list", {}));
       await this.loadActiveProject();
-      this.toasts.show("info", `${project.name} saiu do painel.`);
+      this.toasts.show("info", t("toast.projectRemoved", { name: project.name }));
     } catch (error) {
-      this.showError("Remover projeto", error);
+      this.showError(t("error.removeProject"), error);
     }
   }
 
@@ -281,7 +285,7 @@ class DevPanelApp {
     const projectId = this.activeProjectId;
     if (!projectId) return;
     const cwd = await this.options.host.pickFolder();
-    if (cwd) this.fire("project.addManual", { projectId, cwd }, "Adicionar pasta");
+    if (cwd) this.fire("project.addManual", { projectId, cwd }, t("error.addFolder"));
   }
 
   // ── Snapshot & rendering ─────────────────────────────────────────────────
@@ -361,11 +365,11 @@ class DevPanelApp {
       return;
     }
     const parts = [
-      { count: counts.active, text: plural(counts.active, "ativo", "ativos"), error: false },
-      { count: counts.error, text: `${counts.error} ${counts.error === 1 ? "caiu" : "caíram"}`, error: true },
-      { count: counts.stopped, text: plural(counts.stopped, "parado", "parados"), error: false },
+      { count: counts.active, text: tn("summary.active", counts.active), error: false },
+      { count: counts.error, text: tn("summary.crashed", counts.error), error: true },
+      { count: counts.stopped, text: tn("summary.stopped", counts.stopped), error: false },
     ].filter((part) => part.count > 0);
-    this.projectSummary.textContent = parts.length ? "" : "Nenhum serviço";
+    this.projectSummary.textContent = parts.length ? "" : t("summary.none");
     parts.forEach((part, index) => {
       if (index) this.projectSummary.append(" · ");
       if (!part.error) {
@@ -383,21 +387,21 @@ class DevPanelApp {
     if (!this.activeProjectId) {
       return this.capabilities.multiProject
         ? {
-            message: "Adicione a pasta de um projeto para ver os serviços dele.",
-            action: { label: "Adicionar pasta", onSelect: () => void this.addProject(() => this.options.host.pickFolder()) },
+            message: t("empty.noProject"),
+            action: { label: t("rail.addFolder"), onSelect: () => void this.addProject(() => this.options.host.pickFolder()) },
           }
-        : { message: "Abra uma pasta no editor para listar os serviços." };
+        : { message: t("empty.noProjectEditor") };
     }
     if (!this.services.length) {
       return {
-        message: "Nenhum serviço encontrado. O DevPanel lista pastas com package.json e pelo menos um script.",
-        action: { label: "Adicionar pasta de serviço", onSelect: () => void this.addManualService() },
+        message: t("empty.noServices"),
+        action: { label: t("empty.addServiceFolder"), onSelect: () => void this.addManualService() },
       };
     }
-    const scope = this.filter === "all" ? "" : ` em “${FILTER_LABELS[this.filter]}”`;
+    const scope = this.filter === "all" ? "" : t("empty.scope", { filter: filterLabel(this.filter) });
     return {
-      message: this.search ? `Nenhum serviço com “${this.search}”${scope}.` : `Nenhum serviço${scope}.`,
-      action: { label: "Limpar filtros", onSelect: () => this.clearFilters() },
+      message: this.search ? t("empty.noMatchSearch", { search: this.search, scope }) : t("empty.noMatch", { scope }),
+      action: { label: t("empty.clearFilters"), onSelect: () => this.clearFilters() },
     };
   }
 
@@ -410,7 +414,7 @@ class DevPanelApp {
 
   private renderDetail(): void {
     const service = this.selected();
-    this.detailEmpty.textContent = this.services.length ? "Selecione um serviço na lista." : "";
+    this.detailEmpty.textContent = this.services.length ? t("detail.empty") : "";
     this.detail.render(service ?? null, service ? this.pending.get(service.id) : undefined);
   }
 
@@ -534,7 +538,7 @@ class DevPanelApp {
   }
 
   private unhide(cwd: string, projectId = this.loadedProjectId): void {
-    if (projectId) this.fire("project.unhide", { projectId, cwd }, "Mostrar serviço");
+    if (projectId) this.fire("project.unhide", { projectId, cwd }, t("error.showService"));
   }
 
   private hideService(service: ServiceSnapshot): void {
@@ -543,44 +547,44 @@ class DevPanelApp {
     const ref = this.ref(service.id);
     void this.request("service.hide", ref).then(
       () =>
-        this.toasts.show("info", `${service.name} saiu da lista.`, {
-          label: "Desfazer",
+        this.toasts.show("info", t("toast.hidden", { name: service.name }), {
+          label: t("action.undo"),
           onSelect: () => this.unhide(service.cwd, ref.projectId),
         }),
-      (error: unknown) => this.showError("Esconder serviço", error),
+      (error: unknown) => this.showError(t("error.hideService"), error),
     );
   }
 
   private async removeManualService(service: ServiceSnapshot): Promise<void> {
     const confirmed = await confirmDialog({
-      title: `Remover ${service.name}?`,
-      message: "A pasta deixa de aparecer no painel e o serviço é parado se estiver rodando. Nenhum arquivo é apagado.",
-      confirmLabel: "Remover serviço",
+      title: t("service.removeTitle", { name: service.name }),
+      message: t("service.removeMessage"),
+      confirmLabel: t("service.removeConfirm"),
       danger: true,
     });
     if (!confirmed) return;
     this.terminals.dispose(service.id);
     this.detail.removeTerminalHost(service.id);
-    this.fire("service.removeManual", this.ref(service.id), "Remover serviço");
+    this.fire("service.removeManual", this.ref(service.id), t("error.removeService"));
   }
 
   private async renameService(service: ServiceSnapshot): Promise<void> {
     const name = await promptDialog({
-      title: "Renomear serviço",
-      label: "Nome no painel",
+      title: t("rename.title"),
+      label: t("rename.label"),
       value: service.name,
       placeholder: service.detectedName,
-      hint: `Deixe vazio para voltar ao nome detectado (${service.detectedName}).`,
-      confirmLabel: "Salvar nome",
+      hint: t("rename.hint", { name: service.detectedName }),
+      confirmLabel: t("rename.confirm"),
     });
     if (name === null || name === service.name) return;
-    this.fire("service.rename", { ...this.ref(service.id), name }, "Renomear serviço");
+    this.fire("service.rename", { ...this.ref(service.id), name }, t("error.rename"));
   }
 
   private saveActions(serviceId: string, payload: SaveActionsPayload): void {
     void this.request("service.saveActions", { ...this.ref(serviceId), ...payload }).then(
-      () => this.toasts.show("success", "Ações salvas."),
-      (error: unknown) => this.showError("Salvar ações", error),
+      () => this.toasts.show("success", t("toast.actionsSaved")),
+      (error: unknown) => this.showError(t("error.saveActions"), error),
     );
   }
 
@@ -590,7 +594,7 @@ class DevPanelApp {
       if (this.options.host.openDevTools) await this.options.host.openDevTools(inspector);
       else if (inspector.devtoolsUrl) await this.options.host.openUrl(inspector.devtoolsUrl);
     } catch (error) {
-      this.showError("Abrir DevTools", error);
+      this.showError(t("error.devtools"), error);
     }
   }
 
@@ -610,7 +614,7 @@ class DevPanelApp {
         void this.openDevTools(service.id);
         return;
       case "env":
-        if (this.capabilities.envEditor === "native") this.fire("service.openEnv", this.ref(service.id), "Abrir .env");
+        if (this.capabilities.envEditor === "native") this.fire("service.openEnv", this.ref(service.id), t("error.openEnv"));
         else
           void this.envModal.open({
             serviceId: service.id,
@@ -621,10 +625,10 @@ class DevPanelApp {
         return;
       case "custom":
         this.setTab("terminal");
-        this.fire("service.runCustomAction", { ...this.ref(service.id), actionId: command.actionId }, "Rodar ação");
+        this.fire("service.runCustomAction", { ...this.ref(service.id), actionId: command.actionId }, t("error.runAction"));
         return;
       case "openUrl":
-        void this.options.host.openUrl(command.url).catch((error: unknown) => this.showError("Abrir endereço", error));
+        void this.options.host.openUrl(command.url).catch((error: unknown) => this.showError(t("error.openUrl"), error));
         return;
       case "tab":
         this.setTab(command.tab);
@@ -644,28 +648,28 @@ class DevPanelApp {
   private projectMenuItems(): MenuItem[] {
     const items: MenuItem[] = [];
     if (this.activeProjectId) {
-      items.push({ key: "addService", label: "Adicionar pasta de serviço…", onSelect: () => void this.addManualService() });
+      items.push({ key: "addService", label: t("menu.addService"), onSelect: () => void this.addManualService() });
     }
     if (this.services.some((service) => isActive(service.state))) {
-      items.push({ key: "stopAll", label: "Parar todos os serviços", onSelect: () => this.stopAll() });
+      items.push({ key: "stopAll", label: t("menu.stopAll"), onSelect: () => this.stopAll() });
     }
     items.push({
       key: "density",
-      label: "Lista compacta",
+      label: t("menu.compact"),
       checked: this.shell.dataset.density === "compact",
       onSelect: () => this.setDensity(this.shell.dataset.density === "compact" ? "comfortable" : "compact"),
     });
     if (this.capabilities.mcpInstaller) {
       items.push({
         key: "mcp",
-        label: "Servidor MCP…",
+        label: t("menu.mcp"),
         onSelect: () => void this.mcpModal.open(byId<HTMLButtonElement>("btnProjectMenu")),
       });
     }
     if (this.capabilities.multiProject && this.activeProjectId) {
       items.push({
         key: "removeProject",
-        label: "Remover projeto do painel…",
+        label: t("menu.removeProject"),
         danger: true,
         separated: true,
         onSelect: () => void this.removeActiveProject(),
@@ -679,22 +683,22 @@ class DevPanelApp {
     if (!service) return [];
     const trigger = byId<HTMLButtonElement>("btnServiceMenu");
     return [
-      { key: "rename", label: "Renomear…", onSelect: () => void this.renameService(service) },
-      { key: "actions", label: "Configurar ações…", onSelect: () => this.actionsModal.open(service, trigger) },
+      { key: "rename", label: t("menu.rename"), onSelect: () => void this.renameService(service) },
+      { key: "actions", label: t("menu.actions"), onSelect: () => this.actionsModal.open(service, trigger) },
       {
         key: "clear",
-        label: "Limpar logs",
-        onSelect: () => this.fire("service.clearLogs", this.ref(service.id), "Limpar logs"),
+        label: t("menu.clearLogs"),
+        onSelect: () => this.fire("service.clearLogs", this.ref(service.id), t("error.clearLogs")),
       },
       service.source === "manual"
         ? {
             key: "remove",
-            label: "Remover serviço…",
+            label: t("menu.removeService"),
             danger: true,
             separated: true,
             onSelect: () => void this.removeManualService(service),
           }
-        : { key: "hide", label: "Esconder da lista", separated: true, onSelect: () => this.hideService(service) },
+        : { key: "hide", label: t("menu.hide"), separated: true, onSelect: () => this.hideService(service) },
     ];
   }
 
@@ -819,7 +823,7 @@ class DevPanelApp {
         return;
       case "terminal.exit": {
         const { serviceId, exitCode } = event.payload;
-        this.terminals.write(serviceId, `\r\n[o terminal saiu com código ${exitCode}; abra a aba de novo para outro]\r\n`);
+        this.terminals.write(serviceId, `\r\n${t("terminal.exited", { code: exitCode })}\r\n`);
         this.terminals.markExited(serviceId);
         return;
       }

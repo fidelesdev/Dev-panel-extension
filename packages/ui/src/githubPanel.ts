@@ -1,5 +1,6 @@
 import type { GithubActionsSnapshot } from "@devpanel/core/types";
 import { byId, errorMessage } from "./dom";
+import { t } from "./i18n";
 
 export type GithubTone = "neutral" | "ok" | "running" | "failed";
 export type GithubStatus = { label: string; tone: GithubTone };
@@ -13,24 +14,26 @@ export type GithubPanelDeps = {
 
 const PENDING_KEYS = new Set(["in_progress", "queued", "pending", "waiting", "requested"]);
 const FAILED_KEYS = new Set(["failure", "cancelled", "timed_out", "startup_failure"]);
-const CONCLUSION_LABELS: Record<string, string> = {
-  success: "passou",
-  failure: "falhou",
-  cancelled: "cancelado",
-  timed_out: "expirou",
-  skipped: "pulado",
-  in_progress: "rodando",
-  queued: "na fila",
-  pending: "pendente",
-  waiting: "aguardando",
-};
+const LABELLED_KEYS = [
+  "success",
+  "failure",
+  "cancelled",
+  "timed_out",
+  "skipped",
+  "in_progress",
+  "queued",
+  "pending",
+  "waiting",
+] as const;
 
 function conclusionKey(run: { status: string; conclusion: string | null }): string {
   return run.conclusion || run.status || "";
 }
 
+/** GitHub may add states; unknown ones are shown as GitHub names them. */
 function labelFor(key: string): string {
-  return CONCLUSION_LABELS[key] ?? key.replace(/_/g, " ");
+  const known = LABELLED_KEYS.find((labelled) => labelled === key);
+  return known ? t(`gh.${known}` as const) : key.replace(/_/g, " ");
 }
 
 function toneFor(key: string): GithubTone {
@@ -125,15 +128,15 @@ export class GithubPanel {
     this.openButton.hidden = true;
 
     if (!github || (github.loading && !github.run)) {
-      this.title.textContent = "Carregando o último workflow…";
+      this.title.textContent = t("github.loading");
       this.logs.textContent = "";
       return;
     }
     if (!github.run) {
       this.title.textContent = github.error
-        ? `Não foi possível ler o GitHub Actions: ${github.error}`
-        : "Nenhum workflow rodou nesta branch.";
-      this.logs.textContent = github.error ? "Confira se o GitHub CLI está autenticado (gh auth login)." : "";
+        ? t("github.error", { error: github.error })
+        : t("github.noRuns");
+      this.logs.textContent = github.error ? t("github.authHint") : "";
       return;
     }
 
@@ -166,17 +169,17 @@ export class GithubPanel {
       item.appendChild(button);
       this.jobs.appendChild(item);
     }
-    if (!github.jobs.length) this.logs.textContent = "Este run ainda não tem jobs.";
+    if (!github.jobs.length) this.logs.textContent = t("github.noJobs");
     if (focusedJob) this.jobs.querySelector<HTMLButtonElement>(`[data-job-id="${focusedJob}"]`)?.focus();
   }
 
   private selectJob(serviceId: string, runId: number, jobId: number): void {
     this.selectedJobId = jobId;
-    this.logs.textContent = "Carregando logs…";
+    this.logs.textContent = t("github.loadingLogs");
     void this.deps
       .loadJobLogs(serviceId, runId, jobId)
       .then((logs) => {
-        if (this.serviceId === serviceId && this.selectedJobId === jobId) this.logs.textContent = logs || "(sem logs)";
+        if (this.serviceId === serviceId && this.selectedJobId === jobId) this.logs.textContent = logs || t("github.noLogs");
       })
       .catch((error: unknown) => {
         if (this.serviceId === serviceId) this.logs.textContent = errorMessage(error);

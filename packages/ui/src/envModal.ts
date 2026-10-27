@@ -1,5 +1,6 @@
 import { closeOnBackdrop, confirmDialog, showDialog } from "./dialogs";
 import { byId, errorMessage, query } from "./dom";
+import { t } from "./i18n";
 
 export type EnvModalDeps = {
   read: (serviceId: string) => Promise<{ path: string; content: string }>;
@@ -52,7 +53,7 @@ export class EnvModal {
     this.editor.disabled = true;
     this.setSaving(true);
     this.saveRestartButton.hidden = !running;
-    this.subtitle.textContent = `${serviceName} · carregando…`;
+    this.subtitle.textContent = t("env.loading", { service: serviceName });
     showDialog(this.dialog, trigger);
     try {
       const env = await this.deps.read(serviceId);
@@ -64,7 +65,7 @@ export class EnvModal {
       this.setSaving(false);
       this.editor.focus();
     } catch (error) {
-      this.subtitle.textContent = `Não foi possível ler o arquivo: ${errorMessage(error)}`;
+      this.subtitle.textContent = t("env.readError", { error: errorMessage(error) });
     }
   }
 
@@ -76,9 +77,9 @@ export class EnvModal {
     if (
       this.dirty &&
       !(await confirmDialog({
-        title: "Descartar alterações?",
-        message: "As alterações neste .env ainda não foram salvas.",
-        confirmLabel: "Descartar",
+        title: t("env.discardTitle"),
+        message: t("env.discardMessage"),
+        confirmLabel: t("env.discard"),
         danger: true,
       }))
     ) {
@@ -103,9 +104,9 @@ export class EnvModal {
       this.serviceId = null;
       this.dialog.close();
       if (restart) this.deps.restart(serviceId);
-      this.deps.notify(restart ? `.env de ${this.serviceName} salvo; reiniciando…` : `.env de ${this.serviceName} salvo.`);
+      this.deps.notify(t(restart ? "env.savedRestarting" : "env.saved", { service: this.serviceName }));
     } catch (error) {
-      this.subtitle.textContent = `Não foi possível salvar: ${errorMessage(error)}`;
+      this.subtitle.textContent = t("env.saveError", { error: errorMessage(error) });
       this.setSaving(false);
     }
   }

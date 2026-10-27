@@ -1,7 +1,6 @@
 import type { HiddenServiceInfo, ServiceSnapshot } from "@devpanel/core/protocol";
 import { byId, query } from "./dom";
 import {
-  STATUS_LABELS,
   displayStatus,
   exitSummary,
   formatCpu,
@@ -10,28 +9,23 @@ import {
   portLabel,
   relativePath,
   serviceUrl,
+  statusLabel,
   type DisplayStatus,
 } from "./format";
+import { t } from "./i18n";
 
 export type PendingAction = "start" | "stop" | "restart" | "debug";
 export type StatusFilter = "all" | "active" | "error" | "stopped" | "hidden";
 
-export const PENDING_LABELS: Record<PendingAction, string> = {
-  start: "Iniciando…",
-  stop: "Parando…",
-  restart: "Reiniciando…",
-  debug: "Iniciando…",
-};
+export function pendingLabel(action: PendingAction): string {
+  return t(`pending.${action}` as const);
+}
 
 const FILTERS: StatusFilter[] = ["all", "active", "error", "stopped", "hidden"];
 
-export const FILTER_LABELS: Record<StatusFilter, string> = {
-  all: "Todos",
-  active: "Ativos",
-  error: "Com erro",
-  stopped: "Parados",
-  hidden: "Ocultos",
-};
+export function filterLabel(filter: StatusFilter): string {
+  return t(`filter.${filter}` as const);
+}
 
 export function matchesFilter(status: DisplayStatus, filter: StatusFilter): boolean {
   switch (filter) {
@@ -51,8 +45,8 @@ export function matchesFilter(status: DisplayStatus, filter: StatusFilter): bool
 /** State news first; otherwise the folder, which tells apart services with the same name. */
 function subline(service: ServiceSnapshot, status: DisplayStatus, root: string | null): string {
   const exit = exitSummary(service.state);
-  if (exit) return `${STATUS_LABELS[status]} · ${exit}`;
-  if (status === "debugging" && service.state.debugPort) return `Debug na porta ${service.state.debugPort}`;
+  if (exit) return `${statusLabel(status)} · ${exit}`;
+  if (status === "debugging" && service.state.debugPort) return t("list.debugPort", { port: service.state.debugPort });
   return relativePath(service.cwd, root);
 }
 
@@ -111,8 +105,8 @@ export class ServiceList {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "button small row-action";
-      button.textContent = "Mostrar";
-      button.setAttribute("aria-label", `Mostrar ${item.name} na lista`);
+      button.textContent = t("action.show");
+      button.setAttribute("aria-label", t("list.showLabel", { name: item.name }));
       button.addEventListener("click", () => this.deps.onUnhide(item.cwd));
       row.append(info, button);
       this.list.appendChild(row);
@@ -171,7 +165,7 @@ export class ServiceList {
     row.dataset.pending = String(Boolean(pending));
     const main = row.querySelector<HTMLButtonElement>(".row-main");
     main?.setAttribute("aria-current", String(selected));
-    main?.setAttribute("aria-label", `${service.name}, ${STATUS_LABELS[status]}`);
+    main?.setAttribute("aria-label", `${service.name}, ${statusLabel(status)}`);
     query<HTMLElement>(row, ".mark").dataset.status = status;
     query(row, ".row-title").textContent = service.name;
     query(row, ".row-sub").textContent = subline(service, status, this.deps.projectRoot());
@@ -179,7 +173,7 @@ export class ServiceList {
     query(row, ".row-cpu").textContent = usage ? formatCpu(usage.cpuPercent) : "—";
     query(row, ".row-ram").textContent = usage ? formatMemory(usage.memoryBytes) : "—";
     const action = query<HTMLButtonElement>(row, ".row-action");
-    const label = pending ? PENDING_LABELS[pending] : active ? "Parar" : "Iniciar";
+    const label = pending ? pendingLabel(pending) : t(active ? "action.stop" : "action.start");
     action.textContent = label;
     action.disabled = Boolean(pending);
     action.dataset.kind = active ? "stop" : "start";
@@ -231,7 +225,7 @@ export class StatusFilterBar {
       button.hidden = filter === "hidden" && !counts.hidden && !checked;
       button.setAttribute("aria-checked", String(checked));
       button.tabIndex = checked ? 0 : -1;
-      button.innerHTML = `${FILTER_LABELS[filter]} <span class="segment-count">${counts[filter]}</span>`;
+      button.innerHTML = `${filterLabel(filter)} <span class="segment-count">${counts[filter]}</span>`;
     }
   }
 
@@ -268,7 +262,7 @@ export class ProjectMap {
       cell.dataset.serviceId = service.id;
       cell.dataset.status = status;
       cell.dataset.selected = String(service.id === selectedId);
-      cell.title = `${service.name} · ${STATUS_LABELS[status]}`;
+      cell.title = `${service.name} · ${statusLabel(status)}`;
       this.cells.appendChild(cell);
     }
   }

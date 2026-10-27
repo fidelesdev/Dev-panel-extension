@@ -1,5 +1,6 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type FontWeight } from "@xterm/xterm";
+import { t } from "./i18n";
 import type { TerminalTypography } from "./transport";
 
 const FONT_WEIGHTS = ["normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"] as const;
@@ -83,7 +84,9 @@ export class TerminalPool {
               if (isCurrent()) this.applyScrollback(serviceId, scrollback);
             },
             (error: unknown) => {
-              if (isCurrent()) term.write(`Não foi possível abrir o terminal: ${error instanceof Error ? error.message : String(error)}\r\n`);
+              if (isCurrent()) {
+                term.write(`${t("terminal.attachError", { error: error instanceof Error ? error.message : String(error) })}\r\n`);
+              }
             },
           );
         if (focus) term.focus();

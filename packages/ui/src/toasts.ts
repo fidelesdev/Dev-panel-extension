@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { icon } from "./icons";
 
 export type ToastTone = "info" | "success" | "error";
@@ -41,7 +42,7 @@ export class Toasts {
     const close = document.createElement("button");
     close.type = "button";
     close.className = "button icon small";
-    close.setAttribute("aria-label", "Dispensar aviso");
+    close.setAttribute("aria-label", t("toasts.dismiss"));
     close.innerHTML = icon("close");
     close.addEventListener("click", dismiss);
     toast.appendChild(close);

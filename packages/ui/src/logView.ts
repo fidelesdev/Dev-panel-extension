@@ -1,6 +1,7 @@
 import type { LogLine } from "@devpanel/core/types";
 import { byId } from "./dom";
 import { formatClock } from "./format";
+import { t } from "./i18n";
 
 export const MAX_LOG_LINES = 2000;
 const STICK_THRESHOLD_PX = 24;
@@ -105,7 +106,7 @@ export class LogView {
     if (this.output.childElementCount) return;
     const empty = document.createElement("p");
     empty.className = "log-empty";
-    empty.textContent = "Sem logs ainda. A saída aparece aqui quando o serviço iniciar.";
+    empty.textContent = t("logs.empty");
     this.output.appendChild(empty);
   }
 

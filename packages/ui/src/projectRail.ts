@@ -1,6 +1,7 @@
 import type { ProjectInfo } from "@devpanel/core/protocol";
 import { byId } from "./dom";
 import { shortPath } from "./format";
+import { t } from "./i18n";
 
 const HUE_COUNT = 4;
 
@@ -52,7 +53,7 @@ export class ProjectRail {
         const count = document.createElement("span");
         count.className = "rail-count";
         count.dataset.active = String(activeCount > 0);
-        count.innerHTML = `<b aria-hidden="true">${activeCount}</b><span aria-hidden="true">/${project.serviceCount}</span><span class="visually-hidden">, ${activeCount} de ${project.serviceCount} serviços ativos</span>`;
+        count.innerHTML = `<b aria-hidden="true">${activeCount}</b><span aria-hidden="true">/${project.serviceCount}</span><span class="visually-hidden">${t("rail.count", { active: activeCount, total: project.serviceCount })}</span>`;
         button.appendChild(count);
       }
       button.addEventListener("click", () => this.onSelect(project.id));
